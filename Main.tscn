@@ -20,6 +20,7 @@
 [ext_resource type="Resource" uid="uid://c2hrfgk653xnb" path="res://logs/data/creatures/watcher.tres" id="19_2gh4u"]
 [ext_resource type="Resource" uid="uid://bkfuponxqe82m" path="res://logs/data/audio/test_audio_log.tres" id="19_5tuhn"]
 [ext_resource type="Resource" uid="uid://de7s84rb2f778" path="res://logs/data/emails/generator_check.tres" id="20_devvj"]
+[ext_resource type="PackedScene" uid="uid://crt0a6cupnmhd" path="res://radio/radio_tuning_scene.tscn" id="21_devvj"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_c4s4q"]
 size = Vector3(1, 0.5, 1)
@@ -233,6 +234,8 @@ metadata/_custom_type_script = "uid://dfrw1ipgove7l"
 script = ExtResource("18_5tuhn")
 log_entry = ExtResource("20_devvj")
 metadata/_custom_type_script = "uid://dfrw1ipgove7l"
+
+[node name="RadioTuningScene" parent="." unique_id=298385402 instance=ExtResource("21_devvj")]
 
 [editable path="Player"]
 [editable path="Generator"]

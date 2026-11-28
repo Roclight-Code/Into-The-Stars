@@ -1,0 +1,35 @@
+[gd_scene format=3 uid="uid://crt0a6cupnmhd"]
+
+[ext_resource type="Script" uid="uid://dmhbojxghu618" path="res://radio/radio_tuning.gd" id="1_cjusf"]
+[ext_resource type="Script" uid="uid://dq6p0opmhlfcb" path="res://radio/radio_audio.gd" id="2_ybvwa"]
+[ext_resource type="Script" uid="uid://btt5cncs5uho1" path="res://radio/radio_proximity_trigger.gd" id="3_kbhng"]
+[ext_resource type="AudioStream" uid="uid://bq256gia71gx5" path="res://logs/data/sounds/ComingForYou.wav" id="4_ybvwa"]
+
+[node name="RadioTuningScene" type="CanvasLayer" unique_id=298385402]
+layer = 10
+
+[node name="RadioTuning" type="Control" parent="." unique_id=825522132 node_paths=PackedStringArray("audio")]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_cjusf")
+audio = NodePath("../RadioAudio")
+
+[node name="RadioAudio" type="Node" parent="." unique_id=264262666 node_paths=PackedStringArray("signal_player")]
+script = ExtResource("2_ybvwa")
+signal_player = NodePath("../WatcherVoice")
+
+[node name="RadioProximityTrigger" type="Node" parent="." unique_id=1823937152 node_paths=PackedStringArray("radio")]
+script = ExtResource("3_kbhng")
+radio = NodePath("../RadioTuning")
+
+[node name="WatcherVoice" type="AudioStreamPlayer" parent="." unique_id=716398594]
+stream = ExtResource("4_ybvwa")
+
+[node name="Feedback" type="AudioStreamPlayer" parent="." unique_id=239045632]
+stream = ExtResource("4_ybvwa")
+playback_type = 1
+
+[node name="Scream" type="AudioStreamPlayer" parent="." unique_id=1410779231]
+stream = ExtResource("4_ybvwa")
