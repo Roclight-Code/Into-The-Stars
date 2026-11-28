@@ -59,8 +59,8 @@ signal payoff_hit      ## feedback + scream fire here; hook enemy flinch/retreat
 const NAMES: Array[String] = ["HEIGHT", "LENGTH", "SPACING"]
 const PANEL_W := 640.0
 const PAD := 24.0
-const ROW_H := 140.0
-const WAVE_H := 84.0
+const SLIDER_H := 44.0
+const WAVE_AREA_H := 200.0
 
 var active := false
 var values: Array[float] = [0.5, 0.5, 0.5]
@@ -214,26 +214,35 @@ func _set_from_mouse(x: float) -> void:
 # ---------- layout ----------
 
 func _panel_rect() -> Rect2:
-	var s := Vector2(PANEL_W, _rows() * ROW_H + PAD * 2.0 + 70.0)
+	var h := PAD * 2.0 + 28.0 + WAVE_AREA_H + 16.0 + _rows() * SLIDER_H + 40.0
+	var s := Vector2(PANEL_W, h)
 	return Rect2((size - s) * 0.5, s)
+
+
+func _wave_rect() -> Rect2:
+	var p := _panel_rect()
+	return Rect2(p.position + Vector2(PAD, PAD + 28.0), Vector2(PANEL_W - PAD * 2.0, WAVE_AREA_H))
 
 
 func _row_rect(i: int) -> Rect2:
 	var p := _panel_rect()
-	return Rect2(p.position + Vector2(PAD, PAD + 28.0 + i * ROW_H), Vector2(PANEL_W - PAD * 2.0, ROW_H - 14.0))
-
-
-func _wave_rect(i: int) -> Rect2:
-	var r := _row_rect(i)
-	return Rect2(r.position + Vector2(0, 18), Vector2(r.size.x, WAVE_H))
+	var y := PAD + 28.0 + WAVE_AREA_H + 16.0 + i * SLIDER_H
+	return Rect2(p.position + Vector2(PAD, y), Vector2(PANEL_W - PAD * 2.0, SLIDER_H - 6.0))
 
 
 func _track_rect(i: int) -> Rect2:
 	var r := _row_rect(i)
-	return Rect2(r.position + Vector2(0, 18.0 + WAVE_H + 8.0), Vector2(r.size.x, 10))
+	return Rect2(r.position + Vector2(90.0, r.size.y * 0.5 - 5.0), Vector2(r.size.x - 90.0, 10.0))
 
 
 # ---------- drawing ----------
+
+func _all_aligned_now() -> bool:
+	for i in _rows():
+		if absf(values[i] - targets[i]) > lock_tolerance:
+			return false
+	return true
+
 
 func _draw() -> void:
 	if not active:
@@ -245,8 +254,18 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font, p.position + Vector2(PAD, PAD + 8.0), "TUNE SIGNAL",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 16, border_color)
+
+	# the one wave: faint target behind, yours on top
+	var wr := _wave_rect()
+	draw_rect(wr, Color(0, 0, 0, 0.35))
+	var col := good_color if _all_aligned_now() else wave_color
+	if _payoff_time >= 0.0:
+		col = good_color.lerp(locked_color, clampf(_payoff_time / payoff_delay, 0.0, 1.0))
+	draw_polyline(_wave_points(wr, targets[0], targets[1], targets[2]), ghost_color, 2.0)
+	draw_polyline(_wave_points(wr, values[0], values[1], values[2]), col, 3.0)
+
 	for i in _rows():
-		_draw_row(i, font)
+		_draw_slider(i, font)
 
 	# signal strength meter
 	var my := p.end.y - PAD - 14.0
@@ -258,42 +277,35 @@ func _draw() -> void:
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, border_color)
 
 
-func _draw_row(i: int, font: Font) -> void:
+func _draw_slider(i: int, font: Font) -> void:
 	var aligned := absf(values[i] - targets[i]) <= lock_tolerance
 	var col := good_color if aligned else (select_color if i == selected else wave_color)
-	if _payoff_time >= 0.0:
-		col = good_color.lerp(locked_color, clampf(_payoff_time / payoff_delay, 0.0, 1.0))
-	var wr := _wave_rect(i)
-	draw_string(font, wr.position + Vector2(0, -5), NAMES[i],
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
-	draw_rect(wr, Color(0, 0, 0, 0.35))
-
-	var pv: Array[float] = [targets[0], targets[1], targets[2]]
-	pv[i] = values[i]
-	draw_polyline(_wave_points(wr, targets[0], targets[1], targets[2]), ghost_color, 2.0)
-	draw_polyline(_wave_points(wr, pv[0], pv[1], pv[2]), col, 2.0)
-
+	var r := _row_rect(i)
 	var tr := _track_rect(i)
+	draw_string(font, Vector2(r.position.x, tr.position.y + 10.0), NAMES[i],
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
 	draw_rect(tr, Color(1, 1, 1, 0.1))
 	var hx := tr.position.x + values[i] * tr.size.x
 	draw_rect(Rect2(hx - 4.0, tr.position.y - 4.0, 8.0, tr.size.y + 8.0), col)
 
 
-## One row's wave: only the parameter being tuned varies, the rest sit at their target values.
+## Smooth wave. HEIGHT = amplitude, LENGTH = wavelength, SPACING = gap between wave packets.
 func _wave_points(rect: Rect2, h: float, l: float, s: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var amp := lerpf(0.12, 0.46, h) * rect.size.y
 	var wavelength := lerpf(40.0, 160.0, l)
-	var burst_px := 150.0
-	var gap_px := lerpf(0.0, 100.0, s) if enable_spacing else 0.0
+	var burst_px := wavelength * 3.0  # whole number of cycles, so it always ends at zero
+	var gap_px := lerpf(0.0, 120.0, s) if enable_spacing else 0.0
 	var cycle := burst_px + gap_px
+	var gate_mix := clampf(gap_px / 20.0, 0.0, 1.0)  # fades the packets in as spacing grows
 	var cy := rect.get_center().y
 	var x := 0.0
 	while x <= rect.size.x:
 		var phase := fmod(x, cycle)
 		var y := 0.0
-		if gap_px == 0.0 or phase <= burst_px:
-			y = sin(phase / wavelength * TAU) * amp
+		if phase <= burst_px:
+			var env := lerpf(1.0, pow(sin(PI * phase / burst_px), 2.0), gate_mix)
+			y = sin(phase / wavelength * TAU) * amp * env
 		pts.append(Vector2(rect.position.x + x, cy - y))
 		x += 3.0
 	return pts
