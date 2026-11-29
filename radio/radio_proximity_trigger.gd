@@ -22,6 +22,7 @@ func _ready() -> void:
 		trigger_distance = NoiseBus.RANGES[NoiseBus.Level.CLOSE]
 	radio.solved.connect(func(): _cooldown = cooldown_after_solve)
 	radio.closed.connect(func(): _cooldown = cooldown_after_close)
+	radio.failed.connect(func(): _cooldown = cooldown_after_close)
 
 
 func _process(delta: float) -> void:

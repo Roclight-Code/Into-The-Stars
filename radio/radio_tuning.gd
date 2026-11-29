@@ -13,6 +13,11 @@ signal closed  ## backed out without solving
 signal payoff_started  ## waves overlapped: clear audio, color shift begins
 signal payoff_hit      ## feedback + scream fire here; hook enemy flinch/retreat to this
 
+signal failed  ## ran out of time
+
+@export var allow_cancel := true      # the scope sets this false: Esc zooms out instead
+@export var time_limit := 0.0         # seconds; 0 = no limit (the scene sets 30)
+
 @export_group("Payoff")
 @export var feedback_player: AudioStreamPlayer  ## the radio feedback squeal
 @export var scream_player: AudioStreamPlayer    ## the monster's pained scream
@@ -28,7 +33,7 @@ signal payoff_hit      ## feedback + scream fire here; hook enemy flinch/retreat
 
 ## Spacing is the hard one. Turn off to drop the third section entirely
 ## (it's pinned to its target and ignored by sync + audio).
-@export var enable_spacing := true
+@export var enable_phase := true
 
 @export_group("Forgiveness")
 ## Within this distance of the target (0..1 scale) the value is pulled in automatically.
@@ -56,6 +61,8 @@ signal payoff_hit      ## feedback + scream fire here; hook enemy flinch/retreat
 @export var good_color := Color(0.3, 1.0, 0.45)
 @export var ghost_color := Color(0.4, 0.9, 0.55, 0.3)
 
+@export var handle_mouse_mode := true
+
 const NAMES: Array[String] = ["HEIGHT", "LENGTH", "SPACING"]
 const PANEL_W := 640.0
 const PAD := 24.0
@@ -74,6 +81,8 @@ var _prev_mouse_mode := Input.MOUSE_MODE_VISIBLE
 
 var _payoff_time := -1.0  # < 0 means not in the payoff phase
 
+var accepts_input := true             # the scope turns this off while you're not at it
+var _time_left := 0.0
 
 func _ready() -> void:
 	started.connect($"../WatcherVoice".play)
@@ -95,7 +104,7 @@ func start() -> void:
 		if v < 0.0 or v > 1.0:
 			v = targets[i] - (v - targets[i])  # reflect so it stays in range
 		values[i] = clampf(v, 0.0, 1.0)
-	if not enable_spacing:
+	if not enable_phase:
 		values[2] = targets[2]
 	selected = 0
 	_hold = 0.0
@@ -109,10 +118,14 @@ func start() -> void:
 	set_process(true)
 	if audio:
 		audio.set_active(true)
+	if handle_mouse_mode:
+		_prev_mouse_mode = Input.mouse_mode
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	started.emit()
+	_time_left = time_limit
 
 
-func finish(success: bool) -> void:
+func finish(success: bool, timed_out := false) -> void:
 	if not active:
 		return
 	active = false
@@ -124,47 +137,56 @@ func finish(success: bool) -> void:
 		audio.set_active(false)
 	if success:
 		solved.emit()
+	if handle_mouse_mode:
+		Input.mouse_mode = _prev_mouse_mode
+	elif timed_out:
+		failed.emit()
 	else:
 		closed.emit()
 
 
 func _rows() -> int:
-	return 3 if enable_spacing else 2
+	return 3 if enable_phase else 2
 
 func _process(delta: float) -> void:
 	if _payoff_time >= 0.0:
 		_run_payoff(delta)
 		return
-	var dir := Input.get_axis("ui_left", "ui_right")
+
+	if time_limit > 0.0:
+		_time_left -= delta
+		if _time_left <= 0.0:
+			finish(false, true)
+			return
+
+	var dir := Input.get_axis("ui_left", "ui_right") if accepts_input else 0.0
+
 	if dir != 0.0:
-		values[selected] = clampf(values[selected] + dir * adjust_speed * delta, 0.0, 1.0)
+		values[selected] = _fit(selected, values[selected] + dir * adjust_speed * delta)
 	var adjusting := dir != 0.0 or _dragging
 
-	# Assist: lines itself up when close enough (never fights the row you're adjusting).
 	for i in _rows():
 		if adjusting and i == selected:
 			continue
-		var err := targets[i] - values[i]
-		if absf(err) <= lock_tolerance:
+		var e := -_err(i)  # signed distance to the target
+		if absf(e) <= lock_tolerance:
 			values[i] = targets[i]
-		elif absf(err) < snap_range:
-			values[i] = move_toward(values[i], targets[i], snap_speed * delta)
+		elif absf(e) < snap_range:
+			var step := snap_speed * delta
+			values[i] = _fit(i, values[i] + clampf(e, -step, step))
 
-	# Sync: 1 = perfect, 0 = way off. Average across active sections.
 	var total := 0.0
 	var all_aligned := true
 	for i in _rows():
-		var e := absf(values[i] - targets[i])
-		total += 1.0 - smoothstep(0.0, sync_falloff, e)
-		if e > lock_tolerance:
+		var d := absf(_err(i))
+		total += 1.0 - smoothstep(0.0, sync_falloff, d)
+		if d > lock_tolerance:
 			all_aligned = false
 	sync = total / _rows()
 
 	if audio:
-		var h_err := values[0] - targets[0]
-		var l_err := values[1] - targets[1]
-		var s_err := (values[2] - targets[2]) if enable_spacing else 0.0
-		audio.apply(h_err, l_err, s_err, sync)
+		var p_err := _err(2) if enable_phase else 0.0
+		audio.apply(_err(0), _err(1), p_err, sync)
 
 	if all_aligned:
 		_hold += delta
@@ -183,7 +205,7 @@ func _input(event: InputEvent) -> void:
 		selected = (selected + 1) % _rows()
 	elif event.is_action_pressed("ui_up"):
 		selected = (selected - 1 + _rows()) % _rows()
-	elif event.is_action_pressed("ui_cancel"):
+	elif event.is_action_pressed("ui_cancel") and allow_cancel:
 		finish(false)
 	else:
 		return
@@ -207,9 +229,8 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _set_from_mouse(x: float) -> void:
-	var tr := _track_rect(selected)
-	values[selected] = clampf((x - tr.position.x) / tr.size.x, 0.0, 1.0)
-
+	var track := _track_rect(selected)
+	values[selected] = clampf((x - track.position.x) / track.size.x, 0.0, 1.0)
 
 # ---------- layout ----------
 
@@ -239,7 +260,7 @@ func _track_rect(i: int) -> Rect2:
 
 func _all_aligned_now() -> bool:
 	for i in _rows():
-		if absf(values[i] - targets[i]) > lock_tolerance:
+		if absf(_err(i)) > lock_tolerance:
 			return false
 	return true
 
@@ -258,11 +279,23 @@ func _draw() -> void:
 	# the one wave: faint target behind, yours on top
 	var wr := _wave_rect()
 	draw_rect(wr, Color(0, 0, 0, 0.35))
+	# scope graticule: 10 x 8 divisions with a brighter center cross
+	for gx in 11:
+		var x := wr.position.x + wr.size.x * gx / 10.0
+		draw_line(Vector2(x, wr.position.y), Vector2(x, wr.end.y), Color(border_color, 0.12), 1.0)
+	for gy in 9:
+		var y := wr.position.y + wr.size.y * gy / 8.0
+		draw_line(Vector2(wr.position.x, y), Vector2(wr.end.x, y), Color(border_color, 0.12), 1.0)
+	draw_line(Vector2(wr.position.x, wr.get_center().y), Vector2(wr.end.x, wr.get_center().y), Color(border_color, 0.3), 1.0)
+	draw_line(Vector2(wr.get_center().x, wr.position.y), Vector2(wr.get_center().x, wr.end.y), Color(border_color, 0.3), 1.0)
 	var col := good_color if _all_aligned_now() else wave_color
 	if _payoff_time >= 0.0:
 		col = good_color.lerp(locked_color, clampf(_payoff_time / payoff_delay, 0.0, 1.0))
 	draw_polyline(_wave_points(wr, targets[0], targets[1], targets[2]), ghost_color, 2.0)
-	draw_polyline(_wave_points(wr, values[0], values[1], values[2]), col, 3.0)
+	var pts := _wave_points(wr, values[0], values[1], values[2])
+	draw_polyline(pts, Color(col, 0.15), 9.0)
+	draw_polyline(pts, Color(col, 0.35), 5.0)
+	draw_polyline(pts, col, 2.0)
 
 	for i in _rows():
 		_draw_slider(i, font)
@@ -275,40 +308,51 @@ func _draw() -> void:
 		good_color if sync > 0.95 else wave_color)
 	draw_string(font, meter.position + Vector2(0, -6), "SIGNAL",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, border_color)
+		
+	if time_limit > 0.0:
+		var frac := clampf(_time_left / time_limit, 0.0, 1.0)
+		var tb := Rect2(p.position.x + PAD, p.end.y - PAD + 6.0, PANEL_W - PAD * 2.0, 4.0)
+		draw_rect(tb, Color(1, 1, 1, 0.08))
+		draw_rect(Rect2(tb.position, Vector2(tb.size.x * frac, tb.size.y)),
+			locked_color if frac < 0.25 else border_color)
 
 
 func _draw_slider(i: int, font: Font) -> void:
-	var aligned := absf(values[i] - targets[i]) <= lock_tolerance
+	var aligned := absf(_err(i)) <= lock_tolerance
 	var col := good_color if aligned else (select_color if i == selected else wave_color)
 	var r := _row_rect(i)
-	var tr := _track_rect(i)
-	draw_string(font, Vector2(r.position.x, tr.position.y + 10.0), NAMES[i],
+	var track := _track_rect(i)
+	draw_string(font, Vector2(r.position.x, track.position.y + 10.0), NAMES[i],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
-	draw_rect(tr, Color(1, 1, 1, 0.1))
-	var hx := tr.position.x + values[i] * tr.size.x
-	draw_rect(Rect2(hx - 4.0, tr.position.y - 4.0, 8.0, tr.size.y + 8.0), col)
+	draw_rect(track, Color(1, 1, 1, 0.1))
+	var hx := track.position.x + values[i] * track.size.x
+	draw_rect(Rect2(hx - 4.0, track.position.y - 4.0, 8.0, track.size.y + 8.0), col)
 
 
-## Smooth wave. HEIGHT = amplitude, LENGTH = wavelength, SPACING = gap between wave packets.
-func _wave_points(rect: Rect2, h: float, l: float, s: float) -> PackedVector2Array:
+## Smooth sine. AMPLITUDE = height, FREQUENCY = how many waves, PHASE = left/right shift.
+func _wave_points(rect: Rect2, a: float, f: float, p: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
-	var amp := lerpf(0.12, 0.46, h) * rect.size.y
-	var wavelength := lerpf(40.0, 160.0, l)
-	var burst_px := wavelength * 3.0  # whole number of cycles, so it always ends at zero
-	var gap_px := lerpf(0.0, 120.0, s) if enable_spacing else 0.0
-	var cycle := burst_px + gap_px
-	var gate_mix := clampf(gap_px / 20.0, 0.0, 1.0)  # fades the packets in as spacing grows
+	var amp := lerpf(0.12, 0.46, a) * rect.size.y
+	var wavelength := lerpf(160.0, 40.0, f)  # more frequency = shorter wavelength
+	var shift := p if enable_phase else 0.0
 	var cy := rect.get_center().y
 	var x := 0.0
 	while x <= rect.size.x:
-		var phase := fmod(x, cycle)
-		var y := 0.0
-		if phase <= burst_px:
-			var env := lerpf(1.0, pow(sin(PI * phase / burst_px), 2.0), gate_mix)
-			y = sin(phase / wavelength * TAU) * amp * env
+		var y := sin((x / wavelength + shift) * TAU) * amp
 		pts.append(Vector2(rect.position.x + x, cy - y))
 		x += 3.0
 	return pts
+
+## Signed distance from the target. Phase wraps, so the shortest way around counts.
+func _err(i: int) -> float:
+	var d := values[i] - targets[i]
+	if i == 2:
+		d = wrapf(d + 0.5, 0.0, 1.0) - 0.5
+	return d
+
+
+func _fit(i: int, v: float) -> float:
+	return wrapf(v, 0.0, 1.0) if i == 2 else clampf(v, 0.0, 1.0)
 
 	# TEMPORARY: press R to test the puzzle
 func _unhandled_input(event: InputEvent) -> void:

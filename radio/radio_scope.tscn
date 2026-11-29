@@ -1,0 +1,31 @@
+[gd_scene format=3 uid="uid://dvuiv5bxtcdp0"]
+
+[ext_resource type="Script" uid="uid://yx7vyyd5gld" path="res://radio/radio_scope.gd" id="1_5jsnh"]
+[ext_resource type="Script" uid="uid://dn3nauin0hf4g" path="res://radio/radio_scope_body.gd" id="2_5jsnh"]
+[ext_resource type="PackedScene" uid="uid://crt0a6cupnmhd" path="res://radio/radio_tuning_scene.tscn" id="3_fu8dj"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_ayyc1"]
+size = Vector2(0.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ayyc1"]
+
+[node name="RadioScope" type="Node3D" unique_id=1857716759]
+script = ExtResource("1_5jsnh")
+
+[node name="Screen" type="MeshInstance3D" parent="." unique_id=1458977573]
+mesh = SubResource("QuadMesh_ayyc1")
+
+[node name="ScreenBody" type="StaticBody3D" parent="Screen" unique_id=660870142]
+collision_layer = 2
+script = ExtResource("2_5jsnh")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Screen/ScreenBody" unique_id=2020376920]
+shape = SubResource("BoxShape3D_ayyc1")
+
+[node name="FocusPoint" type="Marker3D" parent="Screen/ScreenBody/CollisionShape3D" unique_id=153297933]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.28033674)
+
+[node name="SubViewport" type="SubViewport" parent="." unique_id=975632961]
+size = Vector2i(768, 576)
+
+[node name="RadioTuningScene" parent="SubViewport" unique_id=298385402 instance=ExtResource("3_fu8dj")]

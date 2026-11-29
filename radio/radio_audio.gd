@@ -67,7 +67,7 @@ func set_active(on: bool) -> void:
 func apply(height_err: float, length_err: float, spacing_err: float, sync: float) -> void:
 	# LENGTH = wavelength. Longer wavelength = lower frequency = lower pitch.
 	# (If you'd rather have HEIGHT drive pitch, swap which error feeds this line.)
-	_pitch.pitch_scale = clampf(pow(2.0, -length_err * max_pitch_octaves), 0.5, 2.0)
+	_pitch.pitch_scale = clampf(pow(2.0, length_err * max_pitch_octaves), 0.5, 2.0)
 
 	# HEIGHT = amplitude. Too short -> thin/muffled; too tall -> clipped/overdriven.
 	if height_err < 0.0:
