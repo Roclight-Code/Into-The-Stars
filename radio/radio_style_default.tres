@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="RadioStyle" format=3 uid="uid://3mcjoycmpu8f"]
+
+[ext_resource type="Script" uid="uid://dahwxlcnv7o4x" path="res://radio/radio_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+amplitude_label = "AMP"
+frequency_label = "FREQ"
+label_size = 20

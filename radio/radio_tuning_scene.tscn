@@ -4,16 +4,21 @@
 [ext_resource type="Script" uid="uid://dq6p0opmhlfcb" path="res://radio/radio_audio.gd" id="2_ybvwa"]
 [ext_resource type="Script" uid="uid://bx2b64ipql746" path="res://radio/radio_proximity_trigger.gd" id="3_kbhng"]
 [ext_resource type="AudioStream" uid="uid://bq256gia71gx5" path="res://logs/data/sounds/ComingForYou.wav" id="4_ybvwa"]
+[ext_resource type="Resource" uid="uid://3mcjoycmpu8f" path="res://radio/radio_style_default.tres" id="5_style"]
 
 [node name="RadioTuningScene" type="CanvasLayer" unique_id=298385402]
 layer = 10
 
-[node name="RadioTuning" type="Control" parent="." unique_id=825522132]
+[node name="RadioTuning" type="Control" parent="." unique_id=825522132 node_paths=PackedStringArray("feedback_player", "scream_player", "audio")]
 layout_mode = 3
 anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("1_cjusf")
+style = ExtResource("5_style")
+feedback_player = NodePath("../Feedback")
+scream_player = NodePath("../Scream")
+audio = NodePath("../RadioAudio")
 
 [node name="RadioAudio" type="Node" parent="." unique_id=264262666 node_paths=PackedStringArray("signal_player")]
 script = ExtResource("2_ybvwa")
