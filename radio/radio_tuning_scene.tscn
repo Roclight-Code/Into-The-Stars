@@ -30,9 +30,12 @@ radio = NodePath("../RadioTuning")
 
 [node name="WatcherVoice" type="AudioStreamPlayer" parent="." unique_id=716398594]
 stream = ExtResource("4_ybvwa")
+volume_db = -80.0
 
 [node name="Feedback" type="AudioStreamPlayer" parent="." unique_id=239045632]
 stream = ExtResource("4_ybvwa")
+volume_db = -80.0
 
 [node name="Scream" type="AudioStreamPlayer" parent="." unique_id=1410779231]
 stream = ExtResource("4_ybvwa")
+volume_db = -80.0
