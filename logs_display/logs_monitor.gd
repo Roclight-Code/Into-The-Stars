@@ -27,8 +27,9 @@ const SCREEN_SHADER := preload("res://logs_display/screen_crt.gdshader")
 	Color(1.0, 1.0, 0.0), Color(0.0, 1.0, 1.0), Color(1.0, 1.0, 1.0),
 ]
 ## Seconds a flash color stays: slow at low hack intensity, fast at full intensity.
-@export var flash_hold_slow := 0.6
-@export var flash_hold_fast := 0.06
+## These defaults keep it to roughly 3 color changes per second at most; lower them for a faster, harsher look.
+@export var flash_hold_slow := 1.0
+@export var flash_hold_fast := 0.7
 ## Backlight brightness at full hack intensity.
 @export var hack_light_energy := 5.0
 ## Poor connection: seconds between dropouts (long at low intensity, short at full) and how long each lasts.
@@ -124,9 +125,11 @@ func _tween_to_alert_state() -> void:
 func _on_hack_intensity_changed(v: float) -> void:
 	hack_intensity = v
 	screen_material.set_shader_parameter("glitch", v)
+	logs_display.set_hack_intensity(v)
 
 func _on_hack_started() -> void:
 	hacked = true
+	logs_display.set_hack_state(true)
 	if tween:
 		tween.kill()   # stop any alert fade, the hack drives the light now
 	_flash_timer = 0.0
@@ -135,6 +138,7 @@ func _on_hack_started() -> void:
 
 func _on_hack_ended() -> void:
 	hacked = false
+	logs_display.set_hack_state(false)
 	_dropout_left = 0.0
 	screen_material.set_shader_parameter("flash_amount", 0.0)
 	screen_material.set_shader_parameter("dropout", 0.0)

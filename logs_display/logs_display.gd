@@ -3,11 +3,15 @@ extends Control
 signal unread_changed(total: int)
 
 @export var skin: ConsoleSkin   # button images + sounds
+## While the terminal is hacked, hide the normal menus and logs so only the hack is on screen.
+@export var hide_ui_when_hacked := true
 
 @onready var creatures_section: CategorySection = $HBox/Sidebar/CreaturesSection
 @onready var audio_section: CategorySection = $HBox/Sidebar/AudioSection
 @onready var emails_section: CategorySection = $HBox/Sidebar/EmailsSection
 @onready var content_panel = $HBox/ContentPanel
+@onready var hbox: Control = $HBox
+@onready var hack_overlay = get_node_or_null("HackOverlay")   # optional, see hack_overlay.gd
 
 func _fit_to_viewport() -> void:
 	position = Vector2.ZERO
@@ -62,3 +66,15 @@ func _play_sound(stream: AudioStream) -> void:
 
 func use_speaker(speaker) -> void:
 	content_panel.audio_view.use_speaker(speaker)
+
+# --- Hacked state (called by LogsMonitor) ---
+
+func set_hack_state(on: bool) -> void:
+	if hide_ui_when_hacked:
+		hbox.visible = not on
+	if hack_overlay:
+		hack_overlay.set_hacked(on)
+
+func set_hack_intensity(v: float) -> void:
+	if hack_overlay:
+		hack_overlay.set_intensity(v)
