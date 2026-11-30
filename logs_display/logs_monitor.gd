@@ -27,6 +27,9 @@ const SCREEN_SHADER := preload("res://logs_display/screen_crt.gdshader")
 @export var degauss_swap_time := 0.0
 
 @export_group("Degauss look")
+## Crumple = wrinkles flex in place. Waves (original) = the first version, with waves traveling across the picture.
+## For the original look also set Degauss Shrink to 0. Wrinkle settings only affect Crumple.
+@export_enum("Crumple", "Waves (original)") var degauss_style := 0
 ## How hard the whole picture crumples. 1 = default, 0 = no warp at all.
 @export_range(0.0, 3.0, 0.05) var degauss_strength := 1.0
 ## The picture starts this much smaller and grows back, leaving black room to bend into.
@@ -262,6 +265,7 @@ func _degauss_duration() -> float:
 # so changes (even from the Remote tab while the game runs) show up the next time you interact.
 func _apply_degauss_look() -> void:
 	var m := screen_material
+	m.set_shader_parameter("degauss_style", float(degauss_style))
 	m.set_shader_parameter("degauss_strength", degauss_strength)
 	m.set_shader_parameter("degauss_shrink", degauss_shrink)
 	m.set_shader_parameter("wrinkle_big_amount", wrinkle_big_amount)
