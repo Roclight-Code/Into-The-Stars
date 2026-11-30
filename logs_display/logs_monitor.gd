@@ -17,6 +17,33 @@ const SCREEN_SHADER := preload("res://logs_display/screen_crt.gdshader")
 ## Mesh detail of the screen. Higher = smoother curve.
 @export var screen_subdivisions := Vector2i(32, 24)
 
+@export_group("Degauss (screensaver to logs)")
+## How long the wobble lasts, if the enter sound can't be measured.
+@export var degauss_time := 1.1
+## Use the length of the skin's "Console Enter Sound" as the degauss time, so picture and sound end together.
+@export var match_sound_length := true
+## Seconds after the player interacts before the screensaver gives way to the logs screen.
+## The degauss starts at that moment, so the screensaver itself never warps. 0 = straight away.
+@export var degauss_swap_time := 0.0
+
+@export_group("Degauss look")
+## How hard the whole picture crumples. 1 = default, 0 = no warp at all.
+@export_range(0.0, 3.0, 0.05) var degauss_strength := 1.0
+## The picture starts this much smaller and grows back, leaving black room to bend into.
+@export_range(0.0, 0.3, 0.01) var degauss_shrink := 0.10
+## Size of the big and the small wrinkles (how far they push the picture).
+@export_range(0.0, 0.4, 0.01) var wrinkle_big_amount := 0.14
+@export_range(0.0, 0.2, 0.01) var wrinkle_fine_amount := 0.06
+## How many big and small wrinkles fit across the screen.
+@export_range(1.0, 10.0, 0.5) var wrinkle_big_count := 3.0
+@export_range(3.0, 20.0, 0.5) var wrinkle_fine_count := 8.0
+## How fast the wrinkles flex back and forth. Lower = slower, heavier wobble.
+@export_range(1.0, 60.0, 1.0) var flex_speed_big := 23.0
+@export_range(1.0, 80.0, 1.0) var flex_speed_fine := 37.0
+## Strength of the rainbow patches, and of the colored fringes along the wrinkles.
+@export_range(0.0, 1.5, 0.05) var rainbow_strength := 1.0
+@export_range(0.0, 3.0, 0.05) var color_fringe := 1.0
+
 @export_group("Hacked")
 ## The HackSensor in the scene (it watches the enemy's distance to the rover).
 @export var hack_sensor: HackSensor
@@ -72,6 +99,8 @@ var _flash_timer := 0.0
 var _flash_color := Color.WHITE
 var _dropout_timer := 0.0   # counts down to the next dropout
 var _dropout_left := 0.0    # time left in the current dropout (0 = signal is fine)
+
+var _degauss_tween: Tween
 
 func _ready() -> void:
 	var quad := screen.mesh as QuadMesh
@@ -186,7 +215,8 @@ func enter(player) -> void:
 	if hacked and block_enter_while_hacked:
 		return
 	_busy = true
-	logs_display.console_entered()
+	logs_display.console_entered()   # plays the enter sound (the degauss sound goes in that slot)
+	_play_degauss()
 	_player = player
 	_cam = player.get_node("Head/Camera3D")
 	_saved_cam_transform = _cam.transform
@@ -215,9 +245,48 @@ func exit() -> void:
 	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_method(func(w): _cam.global_transform = start.interpolate_with(end, w), 0.0, 1.0, 0.4)
 	await t.finished
+	logs_display.set_in_use(false)   # nobody is using it any more: back to the screensaver
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_player.controls_locked = false
 	_busy = false
+
+func _degauss_duration() -> float:
+	var skin: ConsoleSkin = logs_display.skin
+	if match_sound_length and skin and skin.console_enter_sound:
+		var length := skin.console_enter_sound.get_length()
+		if length > 0.1:
+			return clampf(length, 0.5, 3.0)
+	return degauss_time
+
+# Sends the "Degauss look" numbers to the screen shader. Runs every time a degauss starts,
+# so changes (even from the Remote tab while the game runs) show up the next time you interact.
+func _apply_degauss_look() -> void:
+	var m := screen_material
+	m.set_shader_parameter("degauss_strength", degauss_strength)
+	m.set_shader_parameter("degauss_shrink", degauss_shrink)
+	m.set_shader_parameter("wrinkle_big_amount", wrinkle_big_amount)
+	m.set_shader_parameter("wrinkle_fine_amount", wrinkle_fine_amount)
+	m.set_shader_parameter("wrinkle_big_count", wrinkle_big_count)
+	m.set_shader_parameter("wrinkle_fine_count", wrinkle_fine_count)
+	m.set_shader_parameter("flex_speed_big", flex_speed_big)
+	m.set_shader_parameter("flex_speed_fine", flex_speed_fine)
+	m.set_shader_parameter("rainbow_strength", rainbow_strength)
+	m.set_shader_parameter("color_fringe", color_fringe)
+
+func _play_degauss() -> void:
+	_apply_degauss_look()
+	if _degauss_tween:
+		_degauss_tween.kill()
+	screen_material.set_shader_parameter("degauss", 0.0)   # the screensaver stays clean
+	if degauss_swap_time > 0.0:
+		await get_tree().create_timer(degauss_swap_time).timeout
+	# Show the logs selection screen first, then warp it. The screensaver is never warped.
+	logs_display.set_in_use(true)
+	await get_tree().process_frame   # let the screen draw the logs once before the warp begins
+	screen_material.set_shader_parameter("degauss", 1.0)
+	var length := maxf(_degauss_duration() - degauss_swap_time, 0.3)   # ends together with the sound
+	_degauss_tween = create_tween()
+	_degauss_tween.tween_property(screen_material, "shader_parameter/degauss", 0.0, length)
 
 func _fade_psx_focus(to: float) -> void:
 	if _psx_tween:

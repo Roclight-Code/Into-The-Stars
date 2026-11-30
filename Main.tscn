@@ -204,6 +204,9 @@ lidar_display = NodePath("../MonitorScreen/LidarViewport/LidarDisplay")
 
 [node name="LogsMonitor" parent="." unique_id=2035055045 node_paths=PackedStringArray("hack_sensor") instance=ExtResource("15_fpfj3")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4141531, 13.458085, -2.3975477)
+degauss_time = 0.7
+rainbow_strength = 0.25
+color_fringe = 3.0
 hack_sensor = NodePath("../HackSensor")
 
 [node name="Area3D" type="Area3D" parent="." unique_id=197400401]
@@ -237,8 +240,9 @@ script = ExtResource("18_5tuhn")
 log_entry = ExtResource("20_devvj")
 metadata/_custom_type_script = "uid://dfrw1ipgove7l"
 
-[node name="RadioScope" parent="." unique_id=1857716759 instance=ExtResource("22_3b0ty")]
+[node name="RadioScope" parent="." unique_id=1857716759 node_paths=PackedStringArray("rover") instance=ExtResource("22_3b0ty")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2995906, 13.104554, -1.7253518)
+rover = NodePath("../Rover")
 
 [node name="HackSensor" type="Node" parent="." unique_id=1534965644 node_paths=PackedStringArray("tracked")]
 script = ExtResource("22_bg4s2")

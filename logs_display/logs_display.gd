@@ -12,6 +12,10 @@ signal unread_changed(total: int)
 @onready var content_panel = $HBox/ContentPanel
 @onready var hbox: Control = $HBox
 @onready var hack_overlay = get_node_or_null("HackOverlay")   # optional, see hack_overlay.gd
+@onready var screensaver: Control = get_node_or_null("Screensaver")   # optional, see screensaver.gd
+
+var _in_use := false   # true once the player is at the terminal and the menus have taken over
+var _hacked := false
 
 func _fit_to_viewport() -> void:
 	position = Vector2.ZERO
@@ -31,6 +35,7 @@ func _ready() -> void:
 		section.unread_changed.connect(_on_section_unread_changed)
 
 	LogDatabase.log_added.connect(_on_log_added)
+	_refresh_layers()
 
 func _on_log_added(entry: LogEntry) -> void:
 	if entry is CreatureLog:
@@ -70,11 +75,28 @@ func use_speaker(speaker) -> void:
 # --- Hacked state (called by LogsMonitor) ---
 
 func set_hack_state(on: bool) -> void:
-	if hide_ui_when_hacked:
-		hbox.visible = not on
+	_hacked = on
+	_refresh_layers()
 	if hack_overlay:
 		hack_overlay.set_hacked(on)
 
 func set_hack_intensity(v: float) -> void:
 	if hack_overlay:
 		hack_overlay.set_intensity(v)
+
+# --- Screensaver / menus (called by LogsMonitor) ---
+
+## true = switch from the screensaver to the data logs selection screen, false = back again.
+func set_in_use(on: bool) -> void:
+	_in_use = on
+	_refresh_layers()
+
+func _refresh_layers() -> void:
+	# The menus are only shown while somebody is using the terminal (or always, if there is no
+	# Screensaver node), and a hack blanks them out.
+	var show_menus := _in_use or screensaver == null
+	if hide_ui_when_hacked and _hacked:
+		show_menus = false
+	hbox.visible = show_menus
+	if screensaver:
+		screensaver.visible = not _in_use and not _hacked

@@ -2,8 +2,10 @@
 
 [ext_resource type="Script" uid="uid://n562808p2bwg" path="res://logs_display/console_skin.gd" id="1_e6ifw"]
 [ext_resource type="AudioStream" uid="uid://b3x24mi5ev5cb" path="res://logs/data/sounds/Enter.wav" id="1_fq4hq"]
+[ext_resource type="AudioStream" uid="uid://067bhrvqgxy5" path="res://logs/data/sounds/869111__mpthree__degausser.wav" id="2_fq4hq"]
 
 [resource]
 script = ExtResource("1_e6ifw")
 click_sound = ExtResource("1_fq4hq")
+console_enter_sound = ExtResource("2_fq4hq")
 metadata/_custom_type_script = "uid://n562808p2bwg"

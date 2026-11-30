@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://daoq8mn3uhygq" path="res://logs_display/creature_view.tscn" id="5_qgpn2"]
 [ext_resource type="PackedScene" uid="uid://bd8cvyarapy60" path="res://logs_display/email_view.tscn" id="6_tct4k"]
 [ext_resource type="Shader" uid="uid://of3mulm2h6vf" path="res://logs_display/scanlines.gdshader" id="7_7q7m4"]
+[ext_resource type="Script" uid="uid://1hnv5gfsj4l5" path="res://logs_display/screensaver.gd" id="8_4a40a"]
 [ext_resource type="Script" uid="uid://dit6s82tmlqjh" path="res://logs_display/hack_overlay.gd" id="8_tct4k"]
 
 [sub_resource type="Theme" id="Theme_qgpn2"]
@@ -76,6 +77,12 @@ layout_mode = 2
 
 [node name="EmailView" parent="HBox/ContentPanel" unique_id=1822925039 instance=ExtResource("6_tct4k")]
 layout_mode = 2
+
+[node name="Screensaver" type="Control" parent="." unique_id=2130908239]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("8_4a40a")
 
 [node name="HackOverlay" type="Control" parent="." unique_id=1644175328]
 anchors_preset = 0
