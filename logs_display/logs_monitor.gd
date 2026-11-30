@@ -1,5 +1,7 @@
 extends Node3D
 
+const SCREEN_SHADER := preload("res://logs_display/screen_crt.gdshader")
+
 # The idle look of the light is whatever you set on the BackLight node itself.
 @export_group("Screen glow")
 @export var emission_idle := 1.0
@@ -8,6 +10,32 @@ extends Node3D
 @export var alert_light_energy := 4.0
 @export var alert_light_color := Color(1.0, 0.6, 0.2)
 @export var emission_alert := 2.5
+
+@export_group("Screen shape")
+## How far the middle of the glass bulges out toward the player (metres). 0 = flat.
+@export var bulge_depth := 0.04
+## Mesh detail of the screen. Higher = smoother curve.
+@export var screen_subdivisions := Vector2i(32, 24)
+
+@export_group("Hacked")
+## The HackSensor in the scene (it watches the enemy's distance to the rover).
+@export var hack_sensor: HackSensor
+## If on, the player can't even walk up to the terminal while it is hacked.
+@export var block_enter_while_hacked := false
+@export var flash_palette: Array[Color] = [
+	Color(1.0, 0.0, 0.0), Color(0.0, 0.4, 1.0), Color(1.0, 0.0, 1.0),
+	Color(1.0, 1.0, 0.0), Color(0.0, 1.0, 1.0), Color(1.0, 1.0, 1.0),
+]
+## Seconds a flash color stays: slow at low hack intensity, fast at full intensity.
+@export var flash_hold_slow := 0.6
+@export var flash_hold_fast := 0.06
+## Backlight brightness at full hack intensity.
+@export var hack_light_energy := 5.0
+## Poor connection: seconds between dropouts (long at low intensity, short at full) and how long each lasts.
+@export var dropout_gap_slow := 4.0
+@export var dropout_gap_fast := 0.6
+@export var dropout_length := Vector2(0.08, 0.45)
+@export var dropout_color := Color(0.0, 0.1, 0.9)
 
 @export_group("Other")
 @export var fade_time := 0.4
@@ -21,7 +49,7 @@ extends Node3D
 @onready var backlight: OmniLight3D = $BackLight
 @onready var focus_point: Marker3D = find_child("FocusPoint", true, false)
 
-var screen_material: StandardMaterial3D
+var screen_material: ShaderMaterial
 var _idle_energy: float
 var _idle_color: Color
 var alert_on := false
@@ -36,13 +64,26 @@ var _saved_cam_transform: Transform3D
 var _psx_focus := 0.0
 var _psx_tween: Tween
 
+# Hacked state
+var hacked := false
+var hack_intensity := 0.0
+var _flash_timer := 0.0
+var _flash_color := Color.WHITE
+var _dropout_timer := 0.0   # counts down to the next dropout
+var _dropout_left := 0.0    # time left in the current dropout (0 = signal is fine)
+
 func _ready() -> void:
-	screen_material = StandardMaterial3D.new()
-	var tex := viewport.get_texture()
-	screen_material.albedo_color = Color.BLACK
-	screen_material.emission_enabled = true
-	screen_material.emission_texture = tex
-	screen_material.emission_energy_multiplier = emission_idle
+	var quad := screen.mesh as QuadMesh
+	quad.subdivide_width = screen_subdivisions.x
+	quad.subdivide_depth = screen_subdivisions.y
+
+	screen_material = ShaderMaterial.new()
+	screen_material.shader = SCREEN_SHADER
+	screen_material.set_shader_parameter("screen_tex", viewport.get_texture())
+	screen_material.set_shader_parameter("quad_half_size", quad.size * 0.5)
+	screen_material.set_shader_parameter("bulge_depth", bulge_depth)
+	screen_material.set_shader_parameter("emission_energy", emission_idle)
+	screen_material.set_shader_parameter("dropout_color", dropout_color)
 	screen.material_override = screen_material
 
 	_idle_energy = backlight.light_energy
@@ -54,6 +95,11 @@ func _ready() -> void:
 	_on_unread_changed(logs_display.get_unread_total())
 	logs_display.use_speaker($Speaker)
 
+	if hack_sensor:
+		hack_sensor.intensity_changed.connect(_on_hack_intensity_changed)
+		hack_sensor.hack_started.connect(_on_hack_started)
+		hack_sensor.hack_ended.connect(_on_hack_ended)
+
 func _on_unread_changed(total: int) -> void:
 	set_alert(total > 0)
 
@@ -61,15 +107,79 @@ func set_alert(on: bool) -> void:
 	if on == alert_on:
 		return
 	alert_on = on
+	if hacked:
+		return   # the hack owns the light right now; the right look is restored when it ends
+	_tween_to_alert_state()
+
+func _tween_to_alert_state() -> void:
 	if tween:
 		tween.kill()
 	tween = create_tween().set_parallel(true)
-	tween.tween_property(backlight, "light_energy", alert_light_energy if on else _idle_energy, fade_time)
-	tween.tween_property(backlight, "light_color", alert_light_color if on else _idle_color, fade_time)
-	tween.tween_property(screen_material, "emission_energy_multiplier", emission_alert if on else emission_idle, fade_time)
+	tween.tween_property(backlight, "light_energy", alert_light_energy if alert_on else _idle_energy, fade_time)
+	tween.tween_property(backlight, "light_color", alert_light_color if alert_on else _idle_color, fade_time)
+	tween.tween_property(screen_material, "shader_parameter/emission_energy", emission_alert if alert_on else emission_idle, fade_time)
+
+# --- Hacked state ---
+
+func _on_hack_intensity_changed(v: float) -> void:
+	hack_intensity = v
+	screen_material.set_shader_parameter("glitch", v)
+
+func _on_hack_started() -> void:
+	hacked = true
+	if tween:
+		tween.kill()   # stop any alert fade, the hack drives the light now
+	_flash_timer = 0.0
+	_dropout_left = 0.0
+	_dropout_timer = _next_dropout_gap()
+
+func _on_hack_ended() -> void:
+	hacked = false
+	_dropout_left = 0.0
+	screen_material.set_shader_parameter("flash_amount", 0.0)
+	screen_material.set_shader_parameter("dropout", 0.0)
+	_tween_to_alert_state()   # fade the light back to idle (or the unread-message look)
+
+func _next_dropout_gap() -> float:
+	return lerpf(dropout_gap_slow, dropout_gap_fast, hack_intensity) * randf_range(0.6, 1.4)
+
+func _process(delta: float) -> void:
+	if not hacked:
+		return
+	var k := hack_intensity
+
+	# Flashing colors: a new color every so often, faster as the hack gets stronger.
+	_flash_timer -= delta
+	if _flash_timer <= 0.0:
+		_flash_timer = lerpf(flash_hold_slow, flash_hold_fast, k) * randf_range(0.5, 1.5)
+		if not flash_palette.is_empty():
+			_flash_color = flash_palette.pick_random()
+
+	# Poor connection: random short dropouts to a blue "no signal" screen.
+	if _dropout_left > 0.0:
+		_dropout_left -= delta
+		if _dropout_left <= 0.0:
+			_dropout_timer = _next_dropout_gap()
+	else:
+		_dropout_timer -= delta
+		if _dropout_timer <= 0.0:
+			_dropout_left = randf_range(dropout_length.x, dropout_length.y)
+	var dropping := _dropout_left > 0.0
+
+	# The screen and the backlight always show the same color.
+	screen_material.set_shader_parameter("flash_color", _flash_color)
+	screen_material.set_shader_parameter("flash_amount", k)
+	screen_material.set_shader_parameter("dropout", 1.0 if dropping else 0.0)
+	screen_material.set_shader_parameter("emission_energy", lerpf(emission_idle, emission_alert, k))
+	backlight.light_color = dropout_color if dropping else _flash_color
+	backlight.light_energy = lerpf(_idle_energy, hack_light_energy, k) * (0.4 if dropping else 1.0)
+
+# --- Entering / leaving the terminal ---
 
 func enter(player) -> void:
 	if active or _busy:
+		return
+	if hacked and block_enter_while_hacked:
 		return
 	_busy = true
 	logs_display.console_entered()
@@ -123,6 +233,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouse:
+		if hacked:
+			# The terminal is dead: no clicks or hovering reach the screen. Esc still leaves.
+			get_viewport().set_input_as_handled()
+			return
 		var pos = _mouse_to_viewport(event.position)
 		if pos == null:
 			return
@@ -131,6 +245,11 @@ func _input(event: InputEvent) -> void:
 		forwarded.global_position = pos
 		viewport.push_input(forwarded)
 		get_viewport().set_input_as_handled()
+
+# Height of the bulged glass at a point on the screen. Same formula as the shader.
+func _bulge_at(p: Vector2, half: Vector2) -> float:
+	var n := p / half
+	return bulge_depth * maxf(1.0 - n.x * n.x, 0.0) * maxf(1.0 - n.y * n.y, 0.0)
 
 func _mouse_to_viewport(mouse: Vector2) -> Variant:
 	var cam := get_viewport().get_camera_3d()
@@ -146,6 +265,12 @@ func _mouse_to_viewport(mouse: Vector2) -> Variant:
 		return null
 	var hit := origin + dir * t
 	var quad_size: Vector2 = (screen.mesh as QuadMesh).size
+	# The glass bulges toward the player, so re-aim at the curved surface instead of the flat plane.
+	# A few passes is plenty because the curve is gentle.
+	var half := quad_size * 0.5
+	for i in 4:
+		t = (_bulge_at(Vector2(hit.x, hit.y), half) - origin.z) / dir.z
+		hit = origin + dir * t
 	var uv := Vector2(hit.x / quad_size.x + 0.5, 0.5 - hit.y / quad_size.y)
 	if uv.x < 0.0 or uv.x > 1.0 or uv.y < 0.0 or uv.y > 1.0:
 		return null
