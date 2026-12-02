@@ -1,0 +1,33 @@
+[gd_scene format=3 uid="uid://bfvbhupkxx7xx"]
+
+[ext_resource type="Script" uid="uid://ssly36c4qy02" path="res://test_moon/moon_level.gd" id="1_moon"]
+[ext_resource type="PackedScene" uid="uid://7othgpk3i41r" path="res://player/player.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://fy3ut1kx1xkk" path="res://ui/psx_layer.gd" id="3_psx"]
+[ext_resource type="Shader" uid="uid://cf77wougvcrki" path="res://shaders/psx_post.gdshader" id="4_post"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_post"]
+shader = ExtResource("4_post")
+shader_parameter/target_res = Vector2(320, 240)
+shader_parameter/focus_res = Vector2(640, 480)
+shader_parameter/color_levels = 32.0
+shader_parameter/focus_color_levels = 64.0
+shader_parameter/dither_strength = 0.6
+shader_parameter/focus_dither_strength = 0.25
+
+[node name="MoonTest" type="Node3D" unique_id=158040301]
+script = ExtResource("1_moon")
+
+[node name="Player" parent="." unique_id=1694349885 instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0)
+
+[node name="PSXLayer" type="CanvasLayer" parent="." unique_id=426508867]
+script = ExtResource("3_psx")
+
+[node name="ColorRect" type="ColorRect" parent="PSXLayer" unique_id=2075307585]
+material = SubResource("ShaderMaterial_post")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
