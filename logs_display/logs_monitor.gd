@@ -14,6 +14,9 @@ const SCREEN_SHADER := preload("res://logs_display/screen_crt.gdshader")
 @export_group("Screen shape")
 ## How far the middle of the glass bulges out toward the player (metres). 0 = flat.
 @export var bulge_depth := 0.04
+## How much lights reflect off the glass. 0 = none (a bright backlight can't wash out the picture).
+## Raise it a little (0.05 to 0.15) for a subtle shine.
+@export_range(0.0, 1.0, 0.01) var glass_shine := 0.0
 ## Mesh detail of the screen. Higher = smoother curve.
 @export var screen_subdivisions := Vector2i(32, 24)
 
@@ -54,7 +57,7 @@ const SCREEN_SHADER := preload("res://logs_display/screen_crt.gdshader")
 @export var block_enter_while_hacked := false
 @export var flash_palette: Array[Color] = [
 	Color(1.0, 0.0, 0.0), Color(0.0, 0.4, 1.0), Color(1.0, 0.0, 1.0),
-	Color(1.0, 1.0, 0.0), Color(0.0, 1.0, 1.0), Color(1.0, 1.0, 1.0),
+	Color(1.0, 1.0, 0.0), Color(0.0, 1.0, 1.0),
 ]
 ## Seconds a flash color stays: slow at low hack intensity, fast at full intensity.
 ## These defaults keep it to roughly 3 color changes per second at most; lower them for a faster, harsher look.
@@ -115,6 +118,7 @@ func _ready() -> void:
 	screen_material.set_shader_parameter("screen_tex", viewport.get_texture())
 	screen_material.set_shader_parameter("quad_half_size", quad.size * 0.5)
 	screen_material.set_shader_parameter("bulge_depth", bulge_depth)
+	screen_material.set_shader_parameter("glass_shine", glass_shine)
 	screen_material.set_shader_parameter("emission_energy", emission_idle)
 	screen_material.set_shader_parameter("dropout_color", dropout_color)
 	screen.material_override = screen_material

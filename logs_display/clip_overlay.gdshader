@@ -1,7 +1,7 @@
 shader_type canvas_item;
 
-// Draws the eye video on the hacked terminal: fades into black at the edges, can be tinted
-// toward the terminal's color, and can make the video's dark parts see-through so the eye
+// Draws a clip that floats in the middle of the hacked terminal: fades into black at the edges, can be tinted
+// toward the terminal's color, and can make the video's dark parts see-through so the clip
 // looks like it floats on the screen instead of being a rectangle.
 
 uniform float strength : hint_range(0.0, 1.0) = 0.0;       // overall visibility, set by hack_overlay.gd

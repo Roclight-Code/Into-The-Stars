@@ -5,7 +5,7 @@ extends Control
 ## LogsDisplay calls set_hacked() and set_intensity(); nothing here talks to the 3D world.
 
 const VIDEO_SHADER := preload("res://logs_display/video_overlay.gdshader")
-const EYE_SHADER := preload("res://logs_display/eye_overlay.gdshader")
+const CLIP_SHADER: Shader = preload("res://logs_display/clip_overlay.gdshader")
 
 @export_group("Video")
 ## Ogg Theora (.ogv) file from the art team. Leave empty to get fake static instead.
@@ -15,26 +15,29 @@ const EYE_SHADER := preload("res://logs_display/eye_overlay.gdshader")
 @export_range(0.0, 1.0) var video_max_strength := 0.6
 @export var video_tint := Color(0.4, 1.0, 0.6)
 
-@export_group("Eye")
-## Video of an eye (Ogg Theora, .ogv). Leave empty for no eye. Make it loop cleanly: end on the pose it starts on.
-@export var eye_video: VideoStream
-@export var eye_video_volume_db := -80.0
-## The eye fades in as the hack gets stronger: invisible below the first value, full strength above it plus 0.25.
-@export_range(0.0, 1.0) var eye_min_intensity := 0.4
-@export_range(0.0, 1.0) var eye_max_strength := 0.9
+@export_group("Clip")
+## A video that floats in the middle of the hacked screen (Ogg Theora, .ogv). Leave empty for none. Loops, so end on the frame it starts on.
+@export var clip_video: VideoStream
+@export var clip_video_volume_db := -80.0
+## The clip fades in as the hack gets stronger: invisible below the first value, full strength above it plus 0.25.
+@export_range(0.0, 1.0) var clip_min_intensity := 0.4
+@export_range(0.0, 1.0) var clip_max_strength := 0.9
 ## Width-to-height of the video file (16:9 = 1.78, square = 1.0), so it isn't stretched.
-@export var eye_aspect := 1.778
+@export var clip_aspect := 1.778
 ## 1 = as large as fits the screen. Smaller shrinks it around the middle of the screen.
-@export_range(0.1, 2.0, 0.05) var eye_scale := 0.9
-## Moves the eye away from the middle of the screen, in pixels.
-@export var eye_offset := Vector2.ZERO
-@export var eye_tint := Color(0.7, 1.0, 0.8)
-@export_range(0.0, 1.0) var eye_tint_amount := 0.5
-@export_range(0.5, 2.5) var eye_contrast := 1.2
-## 1 = the dark parts of the video turn see-through, so the eye floats on the screen.
-@export_range(0.0, 1.0) var eye_dark_key := 0.5
-## How far in from the edge the eye starts fading into black.
-@export_range(0.01, 1.0) var eye_edge_softness := 0.35
+@export_range(0.1, 2.0, 0.05) var clip_scale := 0.9
+## Moves the clip away from the middle of the screen, in pixels.
+@export var clip_offset := Vector2.ZERO
+@export var clip_tint := Color(0.7, 1.0, 0.8)
+@export_range(0.0, 1.0) var clip_tint_amount := 0.5
+@export_range(0.5, 2.5) var clip_contrast := 1.2
+## 1 = the dark parts of the video turn see-through, so the clip floats on the screen.
+@export_range(0.0, 1.0) var clip_dark_key := 0.5
+## How far in from the edge the clip starts fading into black.
+@export_range(0.01, 1.0) var clip_edge_softness := 0.35
+## Troubleshooting: shows the video exactly as it is, with no effects, and prints a report to the
+## Output panel when a hack starts. Turn it off again once the clip shows up.
+@export var clip_debug_raw := false
 
 @export_group("Messages")
 @export var messages: PackedStringArray = [
@@ -65,9 +68,9 @@ var _hacked := false
 var _intensity := 0.0
 var _video_node: Control
 var _video_material: ShaderMaterial
-var _eye_holder: AspectRatioContainer
-var _eye_player: VideoStreamPlayer
-var _eye_material: ShaderMaterial
+var _clip_holder: AspectRatioContainer
+var _clip_player: VideoStreamPlayer
+var _clip_material: ShaderMaterial
 var _slots: Array[Dictionary] = []   # {label, base, life, age, scramble_t}
 var _spawn_timer := 0.0
 var _effect := CorruptEffect.new()
@@ -80,7 +83,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build_video_layer()
-	_build_eye_layer()
+	_build_clip_layer()
 	_build_text_slots()
 	_build_bars()
 
@@ -108,37 +111,53 @@ func _build_video_layer() -> void:
 	_video_node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func _build_eye_layer() -> void:
-	if eye_video == null:
+func _build_clip_layer() -> void:
+	if clip_video == null:
 		return
 	# The container keeps the video's proportions; the player inside fills it.
-	_eye_holder = AspectRatioContainer.new()
-	_eye_holder.ratio = eye_aspect
-	_eye_holder.stretch_mode = AspectRatioContainer.STRETCH_FIT
-	_eye_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_eye_holder)
-	_eye_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_eye_holder.pivot_offset = get_viewport_rect().size * 0.5
-	_eye_holder.scale = Vector2.ONE * eye_scale
-	_eye_holder.position += eye_offset
+	_clip_holder = AspectRatioContainer.new()
+	_clip_holder.ratio = clip_aspect
+	_clip_holder.stretch_mode = AspectRatioContainer.STRETCH_FIT
+	_clip_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_clip_holder)
+	_clip_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_clip_holder.pivot_offset = get_viewport_rect().size * 0.5
+	_clip_holder.scale = Vector2.ONE * clip_scale
+	_clip_holder.position += clip_offset
 
-	_eye_material = ShaderMaterial.new()
-	_eye_material.shader = EYE_SHADER
-	_eye_material.set_shader_parameter("strength", 0.0)
-	_eye_material.set_shader_parameter("tint", eye_tint)
-	_eye_material.set_shader_parameter("tint_amount", eye_tint_amount)
-	_eye_material.set_shader_parameter("contrast", eye_contrast)
-	_eye_material.set_shader_parameter("dark_key", eye_dark_key)
-	_eye_material.set_shader_parameter("edge_softness", eye_edge_softness)
+	_clip_material = ShaderMaterial.new()
+	_clip_material.shader = CLIP_SHADER
+	_clip_material.set_shader_parameter("strength", 0.0)
+	_clip_material.set_shader_parameter("tint", clip_tint)
+	_clip_material.set_shader_parameter("tint_amount", clip_tint_amount)
+	_clip_material.set_shader_parameter("contrast", clip_contrast)
+	_clip_material.set_shader_parameter("dark_key", clip_dark_key)
+	_clip_material.set_shader_parameter("edge_softness", clip_edge_softness)
 
-	_eye_player = VideoStreamPlayer.new()
-	_eye_player.stream = eye_video
-	_eye_player.expand = true
-	_eye_player.loop = true
-	_eye_player.volume_db = eye_video_volume_db
-	_eye_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_eye_player.material = _eye_material
-	_eye_holder.add_child(_eye_player)
+	_clip_player = VideoStreamPlayer.new()
+	_clip_player.stream = clip_video
+	_clip_player.expand = true
+	_clip_player.loop = true
+	_clip_player.volume_db = clip_video_volume_db
+	_clip_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not clip_debug_raw:
+		_clip_player.material = _clip_material
+	_clip_holder.add_child(_clip_player)
+
+
+func _print_clip_report() -> void:
+	await get_tree().create_timer(0.5).timeout
+	if _clip_player == null:
+		return
+	var tex := _clip_player.get_video_texture()
+	var tex_size := str(tex.get_size()) if tex else "no texture"
+	print("[HackOverlay clip] playing=", _clip_player.is_playing(),
+		" time=", _clip_player.stream_position,
+		" video_size=", tex_size,
+		" player_size=", _clip_player.size,
+		" holder_size=", _clip_holder.size,
+		" overlay_size=", size,
+		" visible=", _clip_player.is_visible_in_tree())
 
 
 func _build_text_slots() -> void:
@@ -175,13 +194,15 @@ func set_hacked(on: bool) -> void:
 		_spawn_timer = 0.0
 		if _video_node is VideoStreamPlayer:
 			(_video_node as VideoStreamPlayer).play()
-		if _eye_player:
-			_eye_player.play()
+		if _clip_player:
+			_clip_player.play()
+			if clip_debug_raw:
+				_print_clip_report()
 	else:
 		if _video_node is VideoStreamPlayer:
 			(_video_node as VideoStreamPlayer).stop()
-		if _eye_player:
-			_eye_player.stop()
+		if _clip_player:
+			_clip_player.stop()
 		for s in _slots:
 			s["life"] = 0.0
 			(s["label"] as RichTextLabel).visible = false
@@ -193,9 +214,9 @@ func set_hacked(on: bool) -> void:
 func set_intensity(v: float) -> void:
 	_intensity = v
 	_video_material.set_shader_parameter("strength", v * video_max_strength)
-	if _eye_material:
-		var fade := smoothstep(eye_min_intensity, eye_min_intensity + 0.25, v)
-		_eye_material.set_shader_parameter("strength", fade * eye_max_strength)
+	if _clip_material:
+		var fade := smoothstep(clip_min_intensity, clip_min_intensity + 0.25, v)
+		_clip_material.set_shader_parameter("strength", fade * clip_max_strength)
 
 
 func _update_bars(delta: float) -> void:
