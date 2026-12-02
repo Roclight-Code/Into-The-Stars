@@ -1,0 +1,119 @@
+[gd_scene format=3 uid="uid://bnf4t3hqqbdub"]
+
+[ext_resource type="Shader" uid="uid://bh4bgwfvrf8bh" path="res://test_moon/moon_sky.gdshader" id="1_sky"]
+[ext_resource type="PackedScene" uid="uid://7othgpk3i41r" path="res://player/player.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://csdxg41u8pnx7" path="res://test_moon/outer/sky_rig.gd" id="3_rig"]
+[ext_resource type="Script" uid="uid://wi4kcgv8ew3i" path="res://test_moon/outer/sky_dust_ring.gd" id="4_dust"]
+[ext_resource type="Script" uid="uid://bhte2neeuavjv" path="res://test_moon/outer/sky_planet.gd" id="5_planet"]
+[ext_resource type="Script" uid="uid://bg051rba48xq8" path="res://test_moon/outer/sky_comet.gd" id="6_comet"]
+[ext_resource type="Script" uid="uid://fy3ut1kx1xkk" path="res://ui/psx_layer.gd" id="7_psx"]
+[ext_resource type="Shader" uid="uid://cf77wougvcrki" path="res://shaders/psx_post.gdshader" id="8_post"]
+[ext_resource type="Script" uid="uid://cx84yy3wfrxlu" path="res://node.gd" id="9_convert"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("1_sky")
+shader_parameter/band_normal = Vector3(0.19840911, 0.882946, -0.42548805)
+shader_parameter/band_color = Color(0.35, 0.28, 0.55, 1)
+shader_parameter/band_width = 0.18
+shader_parameter/band_strength = 0.35
+shader_parameter/star_cells = 64.0
+shader_parameter/star_size = 0.12
+shader_parameter/star_density = 0.35
+shader_parameter/sun_size = 0.012
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("ShaderMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.05, 0.06, 0.1, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(400, 2, 400)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
+albedo_color = Color(0.45, 0.43, 0.41, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+material = SubResource("StandardMaterial3D_ground")
+size = Vector3(400, 2, 400)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_post"]
+shader = ExtResource("8_post")
+shader_parameter/target_res = Vector2(320, 240)
+shader_parameter/focus_res = Vector2(640, 480)
+shader_parameter/color_levels = 32.0
+shader_parameter/focus_color_levels = 64.0
+shader_parameter/dither_strength = 0.6
+shader_parameter/focus_dither_strength = 0.25
+
+[node name="OuterEnvironment" type="Node3D" unique_id=64774639]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1798026567]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=823469203]
+transform = Transform3D(0.76604, -0.36869, 0.52654, 0, 0.81915, 0.57358, -0.64279, -0.43939, 0.62751, 0, 0, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.3
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=1561739993]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground" unique_id=1921514628]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground" unique_id=1941112437]
+mesh = SubResource("BoxMesh_ground")
+
+[node name="Player" parent="." unique_id=1045524209 instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+
+[node name="SkyRig" type="Node3D" parent="." unique_id=504625522 node_paths=PackedStringArray("follow_target", "sun", "world_environment", "band_follows") groups=["no_psx"]]
+script = ExtResource("3_rig")
+follow_target = NodePath("../Player")
+sun = NodePath("../Sun")
+world_environment = NodePath("../WorldEnvironment")
+band_follows = NodePath("DustRing")
+
+[node name="DustRing" type="Node3D" parent="SkyRig" unique_id=927675606]
+transform = Transform3D(0.37315, 0.19841, 0.90631, -0.46947, 0.88295, 0, -0.80022, -0.42549, 0.42262, 0, 0, 0)
+script = ExtResource("4_dust")
+
+[node name="Giant" type="Node3D" parent="SkyRig" unique_id=679858765]
+transform = Transform3D(0.86603, -0.1873, -0.46359, 0, 0.92718, -0.37461, 0.5, 0.32442, 0.80296, 0, 0, 0)
+script = ExtResource("5_planet")
+apparent_width = 24.0
+has_ring = true
+
+[node name="BluePlanet" type="Node3D" parent="SkyRig" unique_id=923212381]
+transform = Transform3D(0.57358, 0.19817, 0.79482, 0, 0.9703, -0.24192, -0.81915, 0.13876, 0.55654, 0, 0, 0)
+script = ExtResource("5_planet")
+apparent_width = 7.0
+color_a = Color(0.2, 0.45, 0.7, 1)
+color_b = Color(0.25, 0.6, 0.45, 1)
+atmosphere = Color(0.4, 0.7, 1, 1)
+bands = 3.0
+seed_offset = 8.0
+
+[node name="Comet" type="Node3D" parent="SkyRig" unique_id=1658346989]
+transform = Transform3D(0.41721, -0.89628, -0.15038, 0.75, 0.43301, -0.5, 0.51326, 0.09582, 0.85287, 0, 0, 0)
+script = ExtResource("6_comet")
+
+[node name="PSXLayer" type="CanvasLayer" parent="." unique_id=87831960]
+script = ExtResource("7_psx")
+
+[node name="ColorRect" type="ColorRect" parent="PSXLayer" unique_id=1857576739]
+material = SubResource("ShaderMaterial_post")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PSXConvert" type="Node" parent="." unique_id=2015333449]
+script = ExtResource("9_convert")
