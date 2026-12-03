@@ -204,6 +204,7 @@ lidar_display = NodePath("../MonitorScreen/LidarViewport/LidarDisplay")
 
 [node name="LogsMonitor" parent="." unique_id=2035055045 node_paths=PackedStringArray("hack_sensor") instance=ExtResource("15_fpfj3")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4141531, 13.458085, -2.3975477)
+alert_light_color = Color(0, 0.8024361, 0.8808997, 1)
 degauss_time = 1.2
 match_sound_length = false
 degauss_style = 1

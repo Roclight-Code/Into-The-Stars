@@ -90,7 +90,7 @@ apparent_width = 24.0
 has_ring = true
 
 [node name="BluePlanet" type="Node3D" parent="SkyRig" unique_id=923212381]
-transform = Transform3D(0.57358, 0.19817, 0.79482, 0, 0.9703, -0.24192, -0.81915, 0.13876, 0.55654, 0, 0, 0)
+transform = Transform3D(0.5735798, 0.19816859, 0.7948178, 0, 0.9702962, -0.24191988, -0.8191497, 0.13876036, 0.5565423, 0, 0, 0)
 script = ExtResource("5_planet")
 apparent_width = 7.0
 color_a = Color(0.2, 0.45, 0.7, 1)

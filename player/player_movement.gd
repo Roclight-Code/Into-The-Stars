@@ -34,7 +34,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Locked (e.g. zoomed in on the crank): ignore look, stand up, and mouse capture
 	if controls_locked:
 		return
-
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var dx: float = event.relative.x * mouse_sensitivity
 		var dy: float = event.relative.y * mouse_sensitivity
@@ -51,13 +50,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			head.rotate_x(-dy)
 			head.rotation.x = clamp(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
 
+	if event.is_action_pressed("stand_up") and sitting:
+		stand_up()
+		get_viewport().set_input_as_handled()
+		return
+
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-	if event.is_action_pressed("stand_up") and sitting:
-		stand_up()
 
 func _physics_process(delta: float) -> void:
 	# Locked: no movement, no interact raycast, hide the prompt and reticle
@@ -74,7 +75,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("ui_accept") and is_on_floor():
 			velocity.y = jump_velocity
 
-		var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+		var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 
 		if direction:
