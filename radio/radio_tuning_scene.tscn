@@ -16,6 +16,7 @@ offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("1_cjusf")
 style = ExtResource("5_style")
+time_limit = 999999.0
 feedback_player = NodePath("../Feedback")
 scream_player = NodePath("../Scream")
 audio = NodePath("../RadioAudio")
@@ -30,12 +31,9 @@ radio = NodePath("../RadioTuning")
 
 [node name="WatcherVoice" type="AudioStreamPlayer" parent="." unique_id=716398594]
 stream = ExtResource("4_ybvwa")
-volume_db = -80.0
 
 [node name="Feedback" type="AudioStreamPlayer" parent="." unique_id=239045632]
 stream = ExtResource("4_ybvwa")
-volume_db = -80.0
 
 [node name="Scream" type="AudioStreamPlayer" parent="." unique_id=1410779231]
 stream = ExtResource("4_ybvwa")
-volume_db = -80.0
