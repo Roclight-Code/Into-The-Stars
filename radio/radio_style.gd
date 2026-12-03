@@ -89,6 +89,19 @@ extends Resource
 ## The timer bar switches to its low color below this fraction of time left.
 @export_range(0.0, 1.0) var timer_low_fraction := 0.25
 
+@export_group("Scope Look")
+@export var scope_enabled := true
+## Faint extra copies of the wave that land slightly off each frame.
+@export_range(0, 6) var retrace_count := 2
+@export_range(0.0, 1.0) var retrace_alpha := 0.3
+## Sideways wobble of the copies, in fractions of one wavelength.
+@export var jitter_x := 0.012
+## Up/down wobble of the copies, in pixels.
+@export var jitter_y := 1.5
+## How much parts of the line dim. 0 = even brightness.
+@export_range(0.0, 1.0) var flicker_strength := 0.4
+## How fast the dim/bright patches drift along the line.
+@export var flicker_speed := 5.0
 
 func label_for(i: int) -> String:
 	match i:

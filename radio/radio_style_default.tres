@@ -7,3 +7,7 @@ script = ExtResource("1_style")
 amplitude_label = "AMP"
 frequency_label = "FREQ"
 label_size = 20
+retrace_alpha = 1.0
+jitter_x = 0.02
+flicker_strength = 0.936
+flicker_speed = 3.825

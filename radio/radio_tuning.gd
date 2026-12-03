@@ -336,11 +336,42 @@ func _draw_wave(s: RadioStyle) -> void:
 	# faint target behind, yours on top
 	draw_polyline(_wave_points(wr, targets[0], targets[1], targets[2]), s.ghost_color, s.ghost_width)
 	var pts := _wave_points(wr, values[0], values[1], values[2])
+	var bright := _flicker(pts.size(), 0.0) if s.scope_enabled else PackedFloat32Array()
 	if s.glow_enabled:
-		draw_polyline(pts, Color(col, s.glow_strength * 0.45), s.glow_width)
-		draw_polyline(pts, Color(col, s.glow_strength), s.glow_width * 0.55)
-	draw_polyline(pts, col, s.line_width)
+		_draw_wave_line(pts, Color(col, s.glow_strength * 0.45), s.glow_width, bright)
+		_draw_wave_line(pts, Color(col, s.glow_strength), s.glow_width * 0.55, bright)
+	if s.scope_enabled:
+		# the beam never lands in exactly the same place twice
+		for k in s.retrace_count:
+			var rp := _wave_points(wr, values[0], values[1], values[2],
+					randfn(0.0, s.jitter_x), randfn(0.0, s.jitter_y))
+			_draw_wave_line(rp, Color(col, s.retrace_alpha), s.line_width,
+					_flicker(rp.size(), randf() * 10.0))
+	_draw_wave_line(pts, col, s.line_width, bright)
 
+## Draws a polyline, dimming each point by its brightness (1 = full). Empty = flat color.
+func _draw_wave_line(pts: PackedVector2Array, col: Color, width: float,
+		bright: PackedFloat32Array) -> void:
+	if bright.is_empty():
+		draw_polyline(pts, col, width)
+		return
+	var cols := PackedColorArray()
+	cols.resize(pts.size())
+	for i in pts.size():
+		cols[i] = Color(col, col.a * bright[i])
+	draw_polyline_colors(pts, cols, width)
+
+## Per-point brightness: slow drifting patches plus a little random shimmer.
+func _flicker(n: int, seed_offset: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var t: float = Time.get_ticks_msec() / 1000.0 * style.flicker_speed + seed_offset
+	for i in n:
+		var u := i / float(maxi(n - 1, 1))
+		var v := sin(u * 23.0 + t) * 0.5 + sin(u * 51.0 - t * 1.7) * 0.3 \
+				+ (randf() - 0.5) * 0.4
+		out[i] = 1.0 - style.flicker_strength * (0.5 + 0.5 * clampf(v, -1.0, 1.0))
+	return out
 
 func _draw_slider(i: int, font: Font) -> void:
 	var s := style
@@ -357,18 +388,19 @@ func _draw_slider(i: int, font: Font) -> void:
 
 
 ## Smooth sine. AMPLITUDE = height, FREQUENCY = how many waves, PHASE = left/right shift.
-func _wave_points(rect: Rect2, a: float, f: float, p: float) -> PackedVector2Array:
+func _wave_points(rect: Rect2, a: float, f: float, p: float,
+		jitter_phase := 0.0, jitter_y := 0.0) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var amp := lerpf(style.amplitude_range.x, style.amplitude_range.y, a) * rect.size.y
 	# more frequency = shorter wavelength
 	var wavelength := lerpf(style.wavelength_range.x, style.wavelength_range.y, f) * rect.size.x
-	var shift := p if enable_phase else 0.0
+	var shift := (p if enable_phase else 0.0) + jitter_phase
 	var cy := rect.get_center().y
 	var step := maxf(style.point_spacing, 1.0)
 	var x := 0.0
 	while x <= rect.size.x:
 		var y := sin((x / wavelength + shift) * TAU) * amp
-		pts.append(Vector2(rect.position.x + x, cy - y))
+		pts.append(Vector2(rect.position.x + x, cy - y + jitter_y))
 		x += step
 	return pts
 
