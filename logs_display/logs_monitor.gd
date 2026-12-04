@@ -138,7 +138,6 @@ func _ready() -> void:
 		hack_sensor.intensity_changed.connect(_on_hack_intensity_changed)
 		hack_sensor.hack_started.connect(_on_hack_started)
 		hack_sensor.hack_ended.connect(_on_hack_ended)
-		print("alert wired: ", logs_display.screensaver != null, " ", alert_speaker != null)
 
 func _on_unread_changed(total: int) -> void:
 	set_alert(total > 0)
