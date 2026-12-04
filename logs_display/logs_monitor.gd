@@ -82,6 +82,7 @@ const SCREEN_SHADER := preload("res://logs_display/screen_crt.gdshader")
 @onready var logs_display = $SubViewport/LogsDisplay
 @onready var backlight: OmniLight3D = $BackLight
 @onready var focus_point: Marker3D = find_child("FocusPoint", true, false)
+@onready var alert_speaker: AudioStreamPlayer3D = get_node_or_null("AlertSpeaker")
 
 var screen_material: ShaderMaterial
 var _idle_energy: float
@@ -131,11 +132,13 @@ func _ready() -> void:
 	logs_display.unread_changed.connect(_on_unread_changed)
 	_on_unread_changed(logs_display.get_unread_total())
 	logs_display.use_speaker($Speaker)
-
+	if logs_display.screensaver != null and alert_speaker != null:
+		logs_display.screensaver.sound_requested.connect(_on_alert_sound)
 	if hack_sensor:
 		hack_sensor.intensity_changed.connect(_on_hack_intensity_changed)
 		hack_sensor.hack_started.connect(_on_hack_started)
 		hack_sensor.hack_ended.connect(_on_hack_ended)
+		print("alert wired: ", logs_display.screensaver != null, " ", alert_speaker != null)
 
 func _on_unread_changed(total: int) -> void:
 	set_alert(total > 0)
@@ -367,3 +370,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			"res://logs/data/creatures/watcher.tres",
 		]:
 			LogDatabase.add_log(load(path))
+
+func _on_alert_sound(stream: AudioStream) -> void:
+	alert_speaker.stream = stream
+	alert_speaker.pitch_scale = randf_range(0.95, 1.05)   # keeps repeats from sounding identical
+	alert_speaker.play()

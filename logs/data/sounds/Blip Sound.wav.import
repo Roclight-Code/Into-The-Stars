@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://cxmxqtvpjx8d5"
+path="res://.godot/imported/Blip Sound.wav-df617ee8132750340511c6a90768cebc.sample"
+
+[deps]
+
+source_file="res://logs/data/sounds/Blip Sound.wav"
+dest_files=["res://.godot/imported/Blip Sound.wav-df617ee8132750340511c6a90768cebc.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

@@ -10,6 +10,8 @@
 [ext_resource type="Shader" uid="uid://of3mulm2h6vf" path="res://logs_display/scanlines.gdshader" id="7_7q7m4"]
 [ext_resource type="Script" uid="uid://1hnv5gfsj4l5" path="res://logs_display/screensaver.gd" id="8_4a40a"]
 [ext_resource type="Script" uid="uid://dit6s82tmlqjh" path="res://logs_display/hack_overlay.gd" id="8_tct4k"]
+[ext_resource type="AudioStream" uid="uid://dynicqus8l1bv" path="res://logs/data/sounds/Neon Effect.wav" id="9_pjq3v"]
+[ext_resource type="AudioStream" uid="uid://cxmxqtvpjx8d5" path="res://logs/data/sounds/Blip Sound.wav" id="10_yeast"]
 
 [sub_resource type="Theme" id="Theme_qgpn2"]
 default_font_size = 28
@@ -83,6 +85,11 @@ anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("8_4a40a")
+message_blinks = 2
+message_hold_time = 0.9
+sound_on = ExtResource("9_pjq3v")
+sound_message = ExtResource("10_yeast")
+sera_blink_time = 0.6
 
 [node name="HackOverlay" type="Control" parent="." unique_id=1644175328]
 anchors_preset = 0

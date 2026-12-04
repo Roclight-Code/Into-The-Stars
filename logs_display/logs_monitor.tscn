@@ -43,3 +43,6 @@ size = Vector2i(768, 576)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.1)
 unit_size = 3.0
 max_distance = 12.0
+
+[node name="AlertSpeaker" type="AudioStreamPlayer3D" parent="." unique_id=1106822306]
+max_distance = 1262.54
