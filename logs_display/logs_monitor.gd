@@ -50,6 +50,8 @@ const SCREEN_SHADER := preload("res://logs_display/screen_crt.gdshader")
 @export_range(0.0, 1.5, 0.05) var rainbow_strength := 1.0
 @export_range(0.0, 3.0, 0.05) var color_fringe := 1.0
 
+@export_range(0.0, 0.5, 0.01) var alert_pitch_variation := 0.05
+
 @export_group("Hacked")
 ## The HackSensor in the scene (it watches the enemy's distance to the rover).
 @export var hack_sensor: HackSensor
@@ -372,5 +374,5 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_alert_sound(stream: AudioStream) -> void:
 	alert_speaker.stream = stream
-	alert_speaker.pitch_scale = randf_range(0.95, 1.05)   # keeps repeats from sounding identical
+	alert_speaker.pitch_scale = randf_range(1.0 - alert_pitch_variation, 1.0 + alert_pitch_variation)   # keeps repeats from sounding identical
 	alert_speaker.play()

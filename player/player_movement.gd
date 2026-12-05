@@ -17,6 +17,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 @onready var prompt: Label = $HUD/PromptLabel
 @onready var reticle: ColorRect = $HUD/Reticle
 @onready var body_collision: CollisionShape3D = $CollisionShape3D
+@onready var hands_overlay = $Head/Camera3D/HandsOverlay
 
 var current_target: Node = null
 var held_target: Node = null
@@ -135,6 +136,7 @@ func _handle_interact_input() -> void:
 		return
 
 	if Input.is_action_just_pressed("interact"):
+		hands_overlay.play_point()   # <-- new line
 		current_target.interact(self)
 		# Only things with hold() get locked on; seats and one-shot interactables don't
 		if current_target.has_method("hold"):
