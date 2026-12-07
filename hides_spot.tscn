@@ -1,0 +1,126 @@
+[gd_scene format=3 uid="uid://6oqi4tt6shu2"]
+
+[ext_resource type="Script" uid="uid://cxglbjohaigbx" path="res://hides_spot.gd" id="1_dgyem"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ayyc1"]
+size = Vector3(0.8, 2, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_nvbm3"]
+size = Vector3(0.8, 2, 0.04)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ayyc1"]
+size = Vector3(0.8, 2, 0.05)
+
+[sub_resource type="BoxMesh" id="BoxMesh_0alb6"]
+size = Vector3(0.05, 2, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_c4s4q"]
+size = Vector3(0.05, 2, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_a368p"]
+size = Vector3(0.8, 0.05, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_afm6t"]
+size = Vector3(0.8, 0.05, 0.8)
+
+[sub_resource type="Animation" id="Animation_5blpq"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("DoorPivot:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 0.10471976, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_c6goy"]
+resource_name = "close"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("DoorPivot:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector3(0, 1.7453293, 0), Vector3(0, 0.10471976, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_dgyem"]
+resource_name = "open"
+length = 0.39999999999999997
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("DoorPivot:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector3(0, 0.10471976, 0), Vector3(0, 1.7453293, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_5blpq"]
+_data = {
+&"RESET": SubResource("Animation_5blpq"),
+&"close": SubResource("Animation_c6goy"),
+&"open": SubResource("Animation_dgyem")
+}
+
+[node name="HidesSpot" type="StaticBody3D" unique_id=1358702848]
+collision_layer = 2
+script = ExtResource("1_dgyem")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=2009149144]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("BoxShape3D_ayyc1")
+
+[node name="DoorPivot" type="Node3D" parent="." unique_id=1638742376]
+transform = Transform3D(0.9945219, 0, 0.104528464, 0, 1, 0, -0.104528464, 0, 0.9945219, -0.4, 0, -0.4)
+
+[node name="Door" type="MeshInstance3D" parent="DoorPivot" unique_id=1694907170]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 1, 0)
+mesh = SubResource("BoxMesh_nvbm3")
+
+[node name="SitPoint" type="Marker3D" parent="." unique_id=314971364]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+
+[node name="StandPoint" type="Marker3D" parent="." unique_id=676102855]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)
+
+[node name="CheckPoint" type="Marker3D" parent="." unique_id=567137768]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.2)
+
+[node name="Body" type="Node3D" parent="." unique_id=1319392677]
+
+[node name="Back" type="MeshInstance3D" parent="Body" unique_id=1554406824]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0.375)
+mesh = SubResource("BoxMesh_ayyc1")
+
+[node name="Left" type="MeshInstance3D" parent="Body" unique_id=562163652]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.375, 1, 0)
+mesh = SubResource("BoxMesh_0alb6")
+
+[node name="Right" type="MeshInstance3D" parent="Body" unique_id=1306755677]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.375, 1, 0)
+mesh = SubResource("BoxMesh_c4s4q")
+
+[node name="Top" type="MeshInstance3D" parent="Body" unique_id=993314938]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.975, 0)
+mesh = SubResource("BoxMesh_a368p")
+
+[node name="Bottom" type="MeshInstance3D" parent="Body" unique_id=547602691]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+mesh = SubResource("BoxMesh_afm6t")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=310334235]
+libraries/ = SubResource("AnimationLibrary_5blpq")

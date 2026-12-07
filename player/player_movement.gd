@@ -17,7 +17,8 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 @onready var prompt: Label = $HUD/PromptLabel
 @onready var reticle: ColorRect = $HUD/Reticle
 @onready var body_collision: CollisionShape3D = $CollisionShape3D
-@onready var hands_overlay = $Head/Camera3D/HandsOverlay
+@onready var camera: Camera3D = $Head/Camera3D
+@onready var helmet = $Head/Camera3D/HelmetOverlay
 
 var current_target: Node = null
 var held_target: Node = null
@@ -27,11 +28,37 @@ var _transitioning := false
 
 var controls_locked := false
 
+@export_group("Stumble")
+@export var stumble_shove_speed := 3.5   # m/s push at strength 1
+@export var shove_decay := 14.0          # how fast the push dies off
+@export var stumble_control_loss := 0.3  # seconds steering is weakened (scaled by strength)
+@export var stumble_camera_degrees := Vector3(7.0, 3.0, 6.0)  # pitch, yaw, roll kick
+@export var stumble_stiffness := 110.0   # higher = snappier recovery
+@export var stumble_damping := 8.5       # lower = more wobble
+@export var stumble_shake_degrees := 1.2 # fast tremor on top of the kick
+@export var stumble_shake_time := 0.6
+
+var _shove := Vector3.ZERO
+var _kick := Vector3.ZERO      # camera rotation offset in degrees (pitch, yaw, roll)
+var _kick_vel := Vector3.ZERO
+var _shake := 0.0
+var _control_loss := 0.0
+
+var hidden := false
+
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	ray.add_exception(self)
 
 func _unhandled_input(event: InputEvent) -> void:
+	# DEBUG: F4 = test stumble, Shift+F4 = clear cracks (remove once something real triggers it)
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4:
+		if event.shift_pressed:
+			helmet.clear_cracks()
+		else:
+			stumble()
+		return
+	
 	# Locked (e.g. zoomed in on the crank): ignore look, stand up, and mouse capture
 	if controls_locked:
 		return
@@ -41,11 +68,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _transitioning:
 			pass
 		elif sitting:
-			# Body stays locked to the seat; only the head turns, within limits
-			head.rotation.y = clampf(head.rotation.y - dx,
-					-deg_to_rad(sit_yaw_limit), deg_to_rad(sit_yaw_limit))
-			head.rotation.x = clampf(head.rotation.x - dy,
-					deg_to_rad(sit_pitch_min), deg_to_rad(sit_pitch_max))
+			var yaw := deg_to_rad(_seat_value("look_yaw_limit", sit_yaw_limit))
+			var pmin := deg_to_rad(_seat_value("look_pitch_min", sit_pitch_min))
+			var pmax := deg_to_rad(_seat_value("look_pitch_max", sit_pitch_max))
+			head.rotation.y = clampf(head.rotation.y - dx, -yaw, yaw)
+			head.rotation.x = clampf(head.rotation.x - dy, pmin, pmax)
 		else:
 			rotate_y(-dx)
 			head.rotate_x(-dy)
@@ -66,6 +93,7 @@ func _physics_process(delta: float) -> void:
 	if controls_locked:
 		prompt.text = ""
 		reticle.visible = false
+		_shove = Vector3.ZERO
 		return
 	reticle.visible = true
 
@@ -79,15 +107,25 @@ func _physics_process(delta: float) -> void:
 		var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 
+		# stumbling weakens steering for a moment
+		_control_loss = maxf(_control_loss - delta, 0.0)
+		var control := 1.0 - 0.7 * clampf(_control_loss / maxf(stumble_control_loss, 0.01), 0.0, 1.0)
+
 		if direction:
-			velocity.x = direction.x * speed
-			velocity.z = direction.z * speed
+			velocity.x = direction.x * speed * control
+			velocity.z = direction.z * speed * control
 		else:
 			velocity.x = move_toward(velocity.x, 0, speed)
 			velocity.z = move_toward(velocity.z, 0, speed)
 
-		move_and_slide()
+		# the shove rides on top of normal movement and fades out
+		velocity.x += _shove.x
+		velocity.z += _shove.z
+		_shove = _shove.move_toward(Vector3.ZERO, shove_decay * delta)
 
+		move_and_slide()
+	else:
+		_shove = Vector3.ZERO
 
 	if not _transitioning:
 		#if ray.is_colliding():
@@ -136,7 +174,6 @@ func _handle_interact_input() -> void:
 		return
 
 	if Input.is_action_just_pressed("interact"):
-		hands_overlay.play_point()   # <-- new line
 		current_target.interact(self)
 		# Only things with hold() get locked on; seats and one-shot interactables don't
 		if current_target.has_method("hold"):
@@ -148,50 +185,114 @@ func sit_down(seat: Node3D) -> void:
 	_transitioning = true
 	current_seat = seat
 	velocity = Vector3.ZERO
+
+	if seat.has_method("before_enter"):
+		await seat.before_enter(self)
+
 	body_collision.disabled = true
 
 	var sit_point := seat.get_node_or_null("SitPoint") as Node3D
 	var target: Node3D = sit_point if sit_point else seat
 
-	# Keep the current look direction so the camera doesn't snap: fold head yaw into
-	# the body, and leave pitch alone (clamped to seated limits).
 	head.rotation.y = 0.0
-	var pitch := clampf(head.rotation.x, deg_to_rad(sit_pitch_min), deg_to_rad(sit_pitch_max))
+	var pitch := clampf(head.rotation.x,
+			deg_to_rad(_seat_value("look_pitch_min", sit_pitch_min)),
+			deg_to_rad(_seat_value("look_pitch_max", sit_pitch_max)))
+	var t := _seat_value("transition_time", sit_transition_time)
 
 	var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_property(self, "global_position", target.global_position, sit_transition_time)
-	tween.tween_property(self, "global_rotation", target.global_rotation, sit_transition_time)
-	tween.tween_property(head, "rotation:x", pitch, sit_transition_time)
+	tween.tween_property(self, "global_position", target.global_position, t)
+	tween.tween_property(self, "global_rotation", target.global_rotation, t)
+	tween.tween_property(head, "rotation:x", pitch, t)
 	await tween.finished
 
 	sitting = true
 	_transitioning = false
+	if seat.has_method("after_enter"):
+		seat.after_enter(self)
 
 func stand_up() -> void:
 	if not sitting or _transitioning:
 		return
 
-	# let go of any held button/crank before standing
 	if held_target:
 		if is_instance_valid(held_target) and held_target.has_method("release"):
 			held_target.release(self)
 		held_target = null
 
 	_transitioning = true
+	var seat := current_seat
 
-	# Carry the head's yaw over to the body so the view doesn't snap on standing
 	rotate_y(head.rotation.y)
 	head.rotation.y = 0.0
 
-	var stand_point := current_seat.get_node_or_null("StandPoint") as Node3D
+	if seat.has_method("before_exit"):
+		await seat.before_exit(self)
+
+	var stand_point := seat.get_node_or_null("StandPoint") as Node3D
 	var target_pos: Vector3 = stand_point.global_position if stand_point \
-			else current_seat.global_position + current_seat.global_transform.basis.z * 0.8
+			else seat.global_position + seat.global_transform.basis.z * 0.8
 
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_property(self, "global_position", target_pos, sit_transition_time)
+	tween.tween_property(self, "global_position", target_pos, _seat_value("transition_time", sit_transition_time))
 	await tween.finished
 
 	body_collision.disabled = false
 	sitting = false
 	current_seat = null
 	_transitioning = false
+	if seat.has_method("after_exit"):
+		seat.after_exit(self)
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	# Spring pulls the camera kick back to zero with a couple of overshoots
+	_kick_vel += (-stumble_stiffness * _kick - stumble_damping * _kick_vel) * delta
+	_kick += _kick_vel * delta
+
+	# Fast tremor on top, fading out
+	_shake = move_toward(_shake, 0.0, delta / maxf(stumble_shake_time, 0.01))
+	var t := Time.get_ticks_msec() / 1000.0
+	var tremor := Vector3(
+			sin(t * 53.0) + sin(t * 31.0 + 1.7),
+			sin(t * 47.0 + 0.6) + sin(t * 29.0 + 4.1),
+			sin(t * 41.0 + 2.9)) * 0.5 * _shake * _shake * stumble_shake_degrees
+
+	# While a console/radio/monitor owns the camera, leave it alone
+	if not controls_locked:
+		camera.rotation_degrees = _kick + tremor
+
+
+# push_dir: world-space direction you're shoved toward (Vector3.ZERO = random shove from behind)
+# strength: 1.0 = normal stumble
+func stumble(push_dir: Vector3 = Vector3.ZERO, strength: float = 1.0, cracks: bool = true) -> void:
+	strength = clampf(strength, 0.0, 2.0)
+	push_dir.y = 0.0
+	if push_dir.length() < 0.01:
+		push_dir = global_transform.basis * Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, -0.2))
+		push_dir.y = 0.0
+	push_dir = push_dir.normalized()
+	var local := global_transform.basis.inverse() * push_dir   # x = right, -z = forward
+
+	# camera kick: pitch dips when shoved forward, roll/yaw lean with the sideways push
+	var w := sqrt(stumble_stiffness)
+	_kick_vel += Vector3(
+			local.z * stumble_camera_degrees.x,
+			-local.x * stumble_camera_degrees.y,
+			-local.x * stumble_camera_degrees.z) * w * strength
+	_shake = 1.0
+
+	# body shove (not while seated or using a console)
+	if not sitting and not _transitioning and not controls_locked:
+		_shove += push_dir * stumble_shove_speed * strength
+		_control_loss = stumble_control_loss * strength
+
+	# visor slides separately, then cracks
+	helmet.jolt(Vector2(local.x, local.z), strength)
+	if cracks:
+		helmet.add_crack(0.35 * strength)
+
+func _seat_value(prop: StringName, fallback: float) -> float:
+	if current_seat and prop in current_seat:
+		return current_seat.get(prop)
+	return fallback

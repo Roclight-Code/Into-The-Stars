@@ -1,4 +1,206 @@
 extends CanvasLayer
 
+# --- Visor wear (shows up in the Inspector on the HelmetOverlay node) ---
+# Names match the shader uniforms so one helper can push them all.
+
+@export_group("Scratches")
+@export_range(0.0, 1.0, 0.01) var scratch_amount := 0.0:
+	set(v):
+		scratch_amount = clampf(v, 0.0, 1.0)
+		_push(&"scratch_amount")
+@export_range(0.0, 1.0, 0.01) var scratch_opacity := 0.6:
+	set(v):
+		scratch_opacity = v
+		_push(&"scratch_opacity")
+@export_range(0.25, 4.0, 0.05) var scratch_scale := 1.0:
+	set(v):
+		scratch_scale = v
+		_push(&"scratch_scale")
+@export var glint_pos := Vector2(0.5, 0.3):   # screen UV of the light scratches flare toward
+	set(v):
+		glint_pos = v
+		_push(&"glint_pos")
+
+@export_group("Oil")
+@export_range(0.0, 1.0, 0.01) var oil_amount := 0.0:
+	set(v):
+		oil_amount = clampf(v, 0.0, 1.0)
+		_push(&"oil_amount")
+@export_range(0.0, 1.0, 0.01) var oil_opacity := 0.15:
+	set(v):
+		oil_opacity = v
+		_push(&"oil_opacity")
+@export_range(0.0, 6.0, 0.1) var oil_blur := 2.5:
+	set(v):
+		oil_blur = v
+		_push(&"oil_blur")
+@export_range(0.0, 0.1, 0.001) var oil_distortion := 0.02:
+	set(v):
+		oil_distortion = v
+		_push(&"oil_distortion")
+
+@export_group("Dirt")
+@export_range(0.0, 1.0, 0.01) var dirt_amount := 0.0:
+	set(v):
+		dirt_amount = clampf(v, 0.0, 1.0)
+		_push(&"dirt_amount")
+@export_range(0.0, 1.0, 0.01) var dirt_opacity := 0.5:
+	set(v):
+		dirt_opacity = v
+		_push(&"dirt_opacity")
+
+@export_group("Pattern")
+@export var wear_seed := 1.0:   # change for a different random layout of scratches/smears
+	set(v):
+		wear_seed = v
+		_push(&"wear_seed")
+
+const _SYNCED: Array[StringName] = [
+	&"scratch_amount", &"scratch_opacity", &"scratch_scale", &"glint_pos",
+	&"oil_amount", &"oil_opacity", &"oil_blur", &"oil_distortion",
+	&"dirt_amount", &"dirt_opacity", &"wear_seed",
+]
+
+# ---- Stumble jolt + cracks ----
+@export_group("Stumble")
+@export var jolt_offset := 0.04          # peak visor slide at strength 1 (fraction of screen height)
+@export var jolt_roll_degrees := 3.0
+@export var jolt_stiffness := 85.0       # lower than the camera spring, so the visor lags and sloshes
+@export var jolt_damping := 6.0
+@export_range(0.0, 1.0, 0.01) var crack_opacity := 0.85:
+	set(v):
+		crack_opacity = v
+		_push(&"crack_opacity")
+
+const MAX_CRACKS := 4   # must match crack_points[4] in the shader
+
+var _jolt := Vector3.ZERO        # x, y = slide, z = roll (radians)
+var _jolt_vel := Vector3.ZERO
+var _cracks: Array[Vector3] = [] # x, y = screen UV, z = severity
+
+var _mat: ShaderMaterial
+var _tweens := {}
+
+
+func _ready() -> void:
+	_mat = $Visor.material as ShaderMaterial
+	for param in _SYNCED:
+		_push(param)
+		_push(&"crack_opacity")
+		_push_cracks()
+		
+
+func _process(delta: float) -> void:
+	if not _mat:
+		return
+	delta = minf(delta, 0.05)
+	_jolt_vel += (-jolt_stiffness * _jolt - jolt_damping * _jolt_vel) * delta
+	_jolt += _jolt_vel * delta
+	_mat.set_shader_parameter(&"shake_offset", Vector2(_jolt.x, _jolt.y))
+	_mat.set_shader_parameter(&"shake_roll", _jolt.z)
+
+
+# dir: x = push toward the player's right, y = push backward. Zero = random.
+func jolt(dir: Vector2 = Vector2.ZERO, strength: float = 1.0) -> void:
+	if dir.length() < 0.01:
+		dir = Vector2.from_angle(randf() * TAU)
+	dir = dir.normalized()
+	var w := sqrt(jolt_stiffness)
+	var roll := deg_to_rad(jolt_roll_degrees)
+	_jolt_vel += Vector3(
+			-dir.x * jolt_offset,
+			-dir.y * jolt_offset,
+			-dir.x * roll + randf_range(-0.3, 0.3) * roll) * w * strength
+
+
+# New impact site while there's room, otherwise the weakest crack gets worse.
+# Existing cracks also spread a little with every impact.
+func add_crack(severity: float = 0.35, at_uv: Vector2 = Vector2(-1, -1)) -> void:
+	for i in _cracks.size():
+		_animate_crack(i, _cracks[i].z + severity * 0.25)
+	if _cracks.size() < MAX_CRACKS:
+		var uv := at_uv
+		if uv.x < 0.0:
+			uv = Vector2(randf_range(0.2, 0.8), randf_range(0.2, 0.8))
+		_cracks.append(Vector3(uv.x, uv.y, 0.0))
+		_animate_crack(_cracks.size() - 1, severity)
+	else:
+		var weakest := 0
+		for i in _cracks.size():
+			if _cracks[i].z < _cracks[weakest].z:
+				weakest = i
+		_animate_crack(weakest, _cracks[weakest].z + severity)
+
+
+func clear_cracks() -> void:
+	_cracks.clear()
+	_push_cracks()
+
+
+func _animate_crack(i: int, target: float) -> void:
+	target = clampf(target, 0.0, 1.0)
+	var tw := create_tween()
+	tw.tween_method(func(v: float): _set_crack_severity(i, v), _cracks[i].z, target, 0.15)
+
+
+func _set_crack_severity(i: int, v: float) -> void:
+	if i >= _cracks.size():
+		return
+	var c := _cracks[i]
+	c.z = v
+	_cracks[i] = c
+	_push_cracks()
+
+
+func _push_cracks() -> void:
+	if not _mat:
+		return
+	var arr := PackedVector3Array()
+	arr.resize(MAX_CRACKS)
+	for i in _cracks.size():
+		arr[i] = _cracks[i]
+	_mat.set_shader_parameter(&"crack_points", arr)
+
 func set_helmet_visible(v: bool) -> void:
 	visible = v
+
+
+# ---- Gameplay API ----
+# duration > 0 fades the change in smoothly.
+
+func add_scratches(amount: float = 0.1, duration: float = 0.0) -> void:
+	_fade(&"scratch_amount", scratch_amount + amount, duration)
+
+func add_oil(amount: float = 0.2, duration: float = 1.5) -> void:
+	_fade(&"oil_amount", oil_amount + amount, duration)
+
+func add_dirt(amount: float = 0.2, duration: float = 1.5) -> void:
+	_fade(&"dirt_amount", dirt_amount + amount, duration)
+
+# Wipe the visor. Scratches are permanent unless you pass include_scratches.
+func clean(duration: float = 1.0, include_scratches: bool = false) -> void:
+	_fade(&"oil_amount", 0.0, duration)
+	_fade(&"dirt_amount", 0.0, duration)
+	if include_scratches:
+		_fade(&"scratch_amount", 0.0, duration)
+
+# Point the scratch glint at a light, e.g. a flashlight's screen position.
+func set_glint_screen_pos(screen_uv: Vector2) -> void:
+	glint_pos = screen_uv
+
+
+# ---- internals ----
+func _push(param: StringName) -> void:
+	if _mat:
+		_mat.set_shader_parameter(param, get(param))
+
+func _fade(prop: StringName, target: float, duration: float) -> void:
+	target = clampf(target, 0.0, 1.0)
+	if _tweens.has(prop) and _tweens[prop] is Tween:
+		(_tweens[prop] as Tween).kill()
+	if duration <= 0.0:
+		set(prop, target)
+		return
+	var tw := create_tween()
+	tw.tween_property(self, String(prop), target, duration)
+	_tweens[prop] = tw

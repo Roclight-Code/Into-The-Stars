@@ -12,7 +12,6 @@
 [ext_resource type="Script" uid="uid://dit6s82tmlqjh" path="res://logs_display/hack_overlay.gd" id="8_tct4k"]
 [ext_resource type="AudioStream" uid="uid://dynicqus8l1bv" path="res://logs/data/sounds/Neon Effect.wav" id="9_pjq3v"]
 [ext_resource type="AudioStream" uid="uid://cxmxqtvpjx8d5" path="res://logs/data/sounds/Blip Sound.wav" id="10_yeast"]
-[ext_resource type="VideoStream" uid="uid://7gi8885sgf0i" path="res://logs_display/Timeline-1.ogv" id="12_nyfm2"]
 
 [sub_resource type="Theme" id="Theme_qgpn2"]
 default_font_size = 28
@@ -98,7 +97,6 @@ anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("8_tct4k")
-video = ExtResource("12_nyfm2")
 video_max_strength = 1.0
 
 [node name="Scanlines" type="ColorRect" parent="." unique_id=1052473061]

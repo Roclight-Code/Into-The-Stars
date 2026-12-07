@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://mbj7n63hv1su"
+path="res://.godot/imported/Degauss Click Pitch Up.wav-af5906911847f11b1224f2e25a5932cd.sample"
+
+[deps]
+
+source_file="res://logs/data/sounds/Degauss Click Pitch Up.wav"
+dest_files=["res://.godot/imported/Degauss Click Pitch Up.wav-af5906911847f11b1224f2e25a5932cd.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2
