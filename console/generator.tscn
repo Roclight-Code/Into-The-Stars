@@ -1,13 +1,28 @@
 [gd_scene format=3 uid="uid://b2a7ykg3cq00b"]
 
 [ext_resource type="Script" uid="uid://cyuah0piuicxg" path="res://console/generator.gd" id="1_k6sox"]
-[ext_resource type="Script" uid="uid://cu7n3jyl8r2wu" path="res://console/fill_pivot.gd" id="2_l0m0h"]
+[ext_resource type="Shader" uid="uid://b3lbmvoj00fad" path="res://shaders/gauge_shader.gdshader" id="2_uiqd5"]
+[ext_resource type="Script" uid="uid://b0b7kr3t8xagx" path="res://console/gauge_needle.gd" id="3_m60jk"]
 [ext_resource type="Script" uid="uid://buvu5kjh4qk1b" path="res://console/lidar_button.gd" id="3_v8oxa"]
 [ext_resource type="Script" uid="uid://b1thxj4t608wc" path="res://console/generator_lever.gd" id="4_bcy75"]
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_yeast"]
+render_priority = 0
+shader = ExtResource("2_uiqd5")
+shader_parameter/sweep_deg = 120.0
+shader_parameter/redline_start = 0.8
+shader_parameter/tick_count = 10
+shader_parameter/face_color = Color(0.06, 0.07, 0.06, 1)
+shader_parameter/tick_color = Color(0.85, 0.85, 0.8, 1)
+shader_parameter/redline_color = Color(0.9, 0.1, 0.08, 1)
+
 [sub_resource type="QuadMesh" id="QuadMesh_ayyc1"]
 
-[sub_resource type="QuadMesh" id="QuadMesh_c4s4q"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_c4s4q"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_0alb6"]
+material = SubResource("StandardMaterial3D_c4s4q")
+size = Vector3(0.02, 0.38, 0.005)
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_ayyc1"]
 
@@ -32,18 +47,16 @@ height = 0.15
 script = ExtResource("1_k6sox")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=875963588]
+material_override = SubResource("ShaderMaterial_yeast")
 mesh = SubResource("QuadMesh_ayyc1")
 
-[node name="FillPivot" type="Node3D" parent="MeshInstance3D" unique_id=1120194809 node_paths=PackedStringArray("generator", "fill_pivot", "fill_mesh")]
-transform = Transform3D(1, 0, 0, 0, 0.289221, 0, 0, 0, 1, -0.50682974, -0.155, 0)
-script = ExtResource("2_l0m0h")
-generator = NodePath("../..")
-fill_pivot = NodePath(".")
-fill_mesh = NodePath("Fill")
+[node name="Needle" type="Node3D" parent="MeshInstance3D" unique_id=67840388]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.01)
+script = ExtResource("3_m60jk")
 
-[node name="Fill" type="MeshInstance3D" parent="MeshInstance3D/FillPivot" unique_id=608491525]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 0.01)
-mesh = SubResource("QuadMesh_c4s4q")
+[node name="NeedleMesh" type="MeshInstance3D" parent="MeshInstance3D/Needle" unique_id=696854322]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19, 0)
+mesh = SubResource("BoxMesh_0alb6")
 
 [node name="LidarButton" type="StaticBody3D" parent="." unique_id=1549510258 node_paths=PackedStringArray("generator", "visual")]
 transform = Transform3D(0.12, 0, 0, 0, 0.12, 0, 0, 0, 0.12, 0, 0, 0.8605726)

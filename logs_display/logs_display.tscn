@@ -85,6 +85,7 @@ anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("8_4a40a")
+text = "S.E.R.V."
 alert_text = "NEW LOGS AVAILABLE!"
 message_blinks = 2
 message_hold_time = 0.9

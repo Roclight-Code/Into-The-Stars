@@ -1,20 +1,21 @@
 extends Node3D
 
 signal lidar_changed(is_on: bool)
-signal energy_changed(value: float)
+signal heat_changed(value: float)
 signal power_changed(is_on: bool)
 signal lockout_changed(is_locked: bool)
 signal lidar_forced_off
 
-@export var max_energy := 100.0
-@export var lidar_drain := 2.0          # % per second while lidar is on
-@export var idle_recharge := 1.0        # % per second while generator is on, lidar off
-@export var shutdown_recharge := 5.0    # % per second while generator is switched off
-@export var unlock_threshold := 40.0    # must reach this after being fully drained
-@export var drive_drain := 2.0          # % per second while the rover is driving
-@export var steer_drain := 2.0          # % per second while the crank is turning the rover
+@export var max_heat := 100.0
+@export var redline_start := 80.0       # heat where the redline begins (the gauge reads this)
+@export var lidar_heat := 2.0           # heat per second while lidar is on
+@export var drive_heat := 2.0           # heat per second while driving
+@export var steer_heat := 2.0           # heat per second while steering
+@export var idle_cooldown := 1.0        # heat lost per second, generator on, nothing running
+@export var shutdown_cooldown := 5.0    # heat lost per second while switched off
+@export var cool_threshold := 60.0      # after overheating, must cool to this before use
 
-var energy := 100.0
+var heat := 0.0
 var is_on := true
 var locked := false
 var lidar_active := false
@@ -22,32 +23,32 @@ var driving := false
 var steering := false
 
 func _process(delta: float) -> void:
-	var drain := 0.0
+	var gain := 0.0
 	if is_on:
 		if lidar_active:
-			drain += lidar_drain
+			gain += lidar_heat
 		if driving:
-			drain += drive_drain
+			gain += drive_heat
 		if steering:
-			drain += steer_drain
+			gain += steer_heat
 
-	var rate := idle_recharge
+	var rate := -idle_cooldown
 	if not is_on:
-		rate = shutdown_recharge
-	elif drain > 0.0:
-		rate = -drain
+		rate = -shutdown_cooldown
+	elif gain > 0.0:
+		rate = gain
 
-	var old := energy
-	energy = clampf(energy + rate * delta, 0.0, max_energy)
+	var old := heat
+	heat = clampf(heat + rate * delta, 0.0, max_heat)
 
-	if energy <= 0.0 and not locked:
+	if heat >= max_heat and not locked:
 		_set_locked(true)
 		_force_lidar_off()
-	elif locked and energy >= unlock_threshold:
+	elif locked and heat <= cool_threshold:
 		_set_locked(false)
 
-	if energy != old:
-		energy_changed.emit(energy)
+	if heat != old:
+		heat_changed.emit(heat)
 
 # --- called by other scripts ---
 
