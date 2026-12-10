@@ -27,3 +27,6 @@ script = ExtResource("2_6g1ju")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Model" unique_id=1704804125]
 mesh = SubResource("BoxMesh_chw0c")
+
+[node name="CameraMount" type="Marker3D" parent="." unique_id=1846938032 groups=["exterior_camera_mount"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, -0.3)

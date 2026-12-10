@@ -50,9 +50,11 @@ script = ExtResource("1_k6sox")
 material_override = SubResource("ShaderMaterial_yeast")
 mesh = SubResource("QuadMesh_ayyc1")
 
-[node name="Needle" type="Node3D" parent="MeshInstance3D" unique_id=67840388]
+[node name="Needle" type="Node3D" parent="MeshInstance3D" unique_id=67840388 node_paths=PackedStringArray("generator", "dial")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.01)
 script = ExtResource("3_m60jk")
+generator = NodePath("../..")
+dial = NodePath("NeedleMesh")
 
 [node name="NeedleMesh" type="MeshInstance3D" parent="MeshInstance3D/Needle" unique_id=696854322]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19, 0)

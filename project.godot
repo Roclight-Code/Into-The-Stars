@@ -28,6 +28,7 @@ window/stretch/aspect="expand"
 [global_group]
 
 enemy=""
+exterior_camera_mount=""
 
 [input]
 

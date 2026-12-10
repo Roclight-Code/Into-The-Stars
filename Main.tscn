@@ -23,6 +23,9 @@
 [ext_resource type="PackedScene" uid="uid://dvuiv5bxtcdp0" path="res://radio/radio_scope.tscn" id="22_3b0ty"]
 [ext_resource type="Script" uid="uid://cbsi0pduqydgv" path="res://hack/hack_sensor.gd" id="22_bg4s2"]
 [ext_resource type="PackedScene" uid="uid://6oqi4tt6shu2" path="res://hides_spot.tscn" id="23_bg4s2"]
+[ext_resource type="Script" uid="uid://dlgl1jcqyh0f2" path="res://camera_feed.gd" id="24_hhcpw"]
+[ext_resource type="Shader" uid="uid://hgw17nmktdxw" path="res://shaders/camera_monitor.gdshader" id="24_xrxkg"]
+[ext_resource type="Shader" uid="uid://bfiyr2e33toyx" path="res://shaders/edge_view.gdshader" id="26_sqvbp"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_c4s4q"]
 size = Vector3(1, 0.5, 1)
@@ -64,6 +67,40 @@ shader_parameter/focus_dither_strength = 0.25
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_a368p"]
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_c4s4q"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sctlm"]
+render_priority = 0
+shader = ExtResource("24_xrxkg")
+shader_parameter/aspect = 1.7778
+shader_parameter/bulge = 0.25
+shader_parameter/chroma = 0.012
+shader_parameter/vignette = 0.5
+shader_parameter/scan_progress = 0.0
+shader_parameter/scan_rows = 24
+shader_parameter/laser_width = 0.015
+shader_parameter/laser_intensity = 2.0
+shader_parameter/laser_color = Color(0.4, 0.9, 1, 1)
+shader_parameter/flash_decay = 2.0
+shader_parameter/flash_strength = 1.5
+
+[sub_resource type="QuadMesh" id="QuadMesh_ayyc1"]
+size = Vector2(1.6, 0.9)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_txnhi"]
+render_priority = 0
+shader = ExtResource("26_sqvbp")
+shader_parameter/base_tint = Color(0.6, 0.8, 0.75, 1)
+shader_parameter/glow_color = Color(0.4, 1, 0.85, 1)
+shader_parameter/desaturate = 0.85
+shader_parameter/base_brightness = 0.4
+shader_parameter/edge_width = 1.0
+shader_parameter/depth_sensitivity = 6.0
+shader_parameter/normal_sensitivity = 1.5
+shader_parameter/glow_strength = 2.5
+shader_parameter/near_range = 20.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_c4s4q"]
+size = Vector2(2, 2)
 
 [node name="Main (Node3D)" type="Node3D" unique_id=1445796514 node_paths=PackedStringArray("sonar")]
 script = ExtResource("1_c2ibq")
@@ -255,6 +292,26 @@ tracked = NodePath("../Rover")
 
 [node name="HidesSpot" parent="." unique_id=1358702848 instance=ExtResource("23_bg4s2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.012792, 3.6196017)
+
+[node name="CameraMonitor" type="MeshInstance3D" parent="." unique_id=1902274337 node_paths=PackedStringArray("viewport", "camera", "edge_quad") groups=["no_psx"]]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 3.3598828, 13.557799, 0.40340507)
+material_override = SubResource("ShaderMaterial_sctlm")
+mesh = SubResource("QuadMesh_ayyc1")
+script = ExtResource("24_hhcpw")
+viewport = NodePath("FeedViewport")
+camera = NodePath("FeedViewport/FeedCamera")
+edge_quad = NodePath("FeedViewport/FeedCamera/EdgeView")
+
+[node name="FeedViewport" type="SubViewport" parent="CameraMonitor" unique_id=141409995]
+size = Vector2i(640, 360)
+
+[node name="FeedCamera" type="Camera3D" parent="CameraMonitor/FeedViewport" unique_id=1005737417]
+
+[node name="EdgeView" type="MeshInstance3D" parent="CameraMonitor/FeedViewport/FeedCamera" unique_id=443337975]
+visible = false
+material_override = SubResource("ShaderMaterial_txnhi")
+extra_cull_margin = 16384.0
+mesh = SubResource("QuadMesh_c4s4q")
 
 [editable path="Player"]
 [editable path="Generator"]
