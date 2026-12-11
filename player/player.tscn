@@ -15,6 +15,7 @@ script = ExtResource("1_onrkg")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 
 [node name="Camera3D" type="Camera3D" parent="Head" unique_id=1480636123]
+cull_mask = 524287
 current = true
 
 [node name="InteractRay" type="RayCast3D" parent="Head/Camera3D" unique_id=2088310432]

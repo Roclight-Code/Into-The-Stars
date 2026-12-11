@@ -26,6 +26,7 @@
 [ext_resource type="Script" uid="uid://dlgl1jcqyh0f2" path="res://camera_feed.gd" id="24_hhcpw"]
 [ext_resource type="Shader" uid="uid://hgw17nmktdxw" path="res://shaders/camera_monitor.gdshader" id="24_xrxkg"]
 [ext_resource type="Shader" uid="uid://bfiyr2e33toyx" path="res://shaders/edge_view.gdshader" id="26_sqvbp"]
+[ext_resource type="Shader" uid="uid://cg2b8rwd68ab7" path="res://shaders/camera_copier.gdshader" id="27_sqvbp"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_c4s4q"]
 size = Vector3(1, 0.5, 1)
@@ -71,10 +72,6 @@ shader_parameter/focus_dither_strength = 0.25
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sctlm"]
 render_priority = 0
 shader = ExtResource("24_xrxkg")
-shader_parameter/aspect = 1.7778
-shader_parameter/bulge = 0.25
-shader_parameter/chroma = 0.012
-shader_parameter/vignette = 0.5
 shader_parameter/scan_progress = 0.0
 shader_parameter/scan_rows = 24
 shader_parameter/laser_width = 0.015
@@ -101,6 +98,16 @@ shader_parameter/near_range = 20.0
 
 [sub_resource type="QuadMesh" id="QuadMesh_c4s4q"]
 size = Vector2(2, 2)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ayyc1"]
+shader = ExtResource("27_sqvbp")
+shader_parameter/aspect = 1.7778
+shader_parameter/bulge = 0.25
+shader_parameter/chroma = 0.012
+shader_parameter/vignette = 0.5
+shader_parameter/rows = 24.0
+shader_parameter/head_prev = -1.0
+shader_parameter/head = -1.0
 
 [node name="Main (Node3D)" type="Node3D" unique_id=1445796514 node_paths=PackedStringArray("sonar")]
 script = ExtResource("1_c2ibq")
@@ -293,14 +300,17 @@ tracked = NodePath("../Rover")
 [node name="HidesSpot" parent="." unique_id=1358702848 instance=ExtResource("23_bg4s2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.012792, 3.6196017)
 
-[node name="CameraMonitor" type="MeshInstance3D" parent="." unique_id=1902274337 node_paths=PackedStringArray("viewport", "camera", "edge_quad") groups=["no_psx"]]
+[node name="CameraMonitor" type="MeshInstance3D" parent="." unique_id=1902274337 node_paths=PackedStringArray("viewport", "memory_viewport", "copier", "camera", "edge_quad") groups=["no_psx"]]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 3.3598828, 13.557799, 0.40340507)
 material_override = SubResource("ShaderMaterial_sctlm")
 mesh = SubResource("QuadMesh_ayyc1")
 script = ExtResource("24_hhcpw")
 viewport = NodePath("FeedViewport")
+memory_viewport = NodePath("MemoryViewport")
+copier = NodePath("MemoryViewport/Copier")
 camera = NodePath("FeedViewport/FeedCamera")
 edge_quad = NodePath("FeedViewport/FeedCamera/EdgeView")
+edge_view = true
 
 [node name="FeedViewport" type="SubViewport" parent="CameraMonitor" unique_id=141409995]
 size = Vector2i(640, 360)
@@ -309,9 +319,21 @@ size = Vector2i(640, 360)
 
 [node name="EdgeView" type="MeshInstance3D" parent="CameraMonitor/FeedViewport/FeedCamera" unique_id=443337975]
 visible = false
+layers = 524288
 material_override = SubResource("ShaderMaterial_txnhi")
 extra_cull_margin = 16384.0
 mesh = SubResource("QuadMesh_c4s4q")
+
+[node name="MemoryViewport" type="SubViewport" parent="CameraMonitor" unique_id=1530677714]
+size = Vector2i(640, 360)
+
+[node name="Copier" type="ColorRect" parent="CameraMonitor/MemoryViewport" unique_id=273905225]
+material = SubResource("ShaderMaterial_ayyc1")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
 [editable path="Player"]
 [editable path="Generator"]
