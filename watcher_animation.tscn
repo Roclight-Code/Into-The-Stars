@@ -1,0 +1,142 @@
+[gd_scene format=3 uid="uid://k3grw2fhtvrg"]
+
+[ext_resource type="PackedScene" uid="uid://ufrs8lk7xji6" path="res://Watcher.glb" id="1_msrli"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_nvbm3"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_afm6t"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_f6wq7"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_oswh7"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_chw0c"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_f7mxv"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_goj0t"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_roxuc"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_m1mf6"]
+
+[node name="Watcher" unique_id=1006274493 instance=ExtResource("1_msrli")]
+
+[node name="Skeleton3D" parent="Armature" parent_id_path=PackedInt32Array(276596440) index="0" unique_id=54586354]
+bones/0/position = Vector3(0.5884174, 3.0964525, 4.263522e-07)
+bones/1/rotation = Quaternion(-0.48249552, 0.74318033, 0.3885045, -0.2528744)
+bones/7/rotation = Quaternion(-0.62859905, 0.72461134, 0.21420802, -0.1841647)
+bones/9/rotation = Quaternion(0.7124876, 0.7016847, 8.9528726e-08, -5.2975707e-08)
+bones/10/rotation = Quaternion(5.265831e-08, 6.108463e-08, 0.33398578, 0.9425781)
+bones/11/rotation = Quaternion(0.7075791, -0.70663416, -9.729976e-08, -1.3758675e-07)
+bones/13/rotation = Quaternion(0.61418736, 0.6815432, -0.31946793, -0.23709321)
+bones/17/position = Vector3(-0.042030096, 1.9876728, 0.6246667)
+bones/17/rotation = Quaternion(0.99923015, 0.010748182, 0.00073472364, -0.03772361)
+bones/18/position = Vector3(1.2398785, 1.9876733, 0.6141592)
+bones/18/rotation = Quaternion(0.999158, -0.016180214, 0.0005267888, -0.037698973)
+bones/19/position = Vector3(1.7337255, 2.365969, 0.33046025)
+bones/20/position = Vector3(-0.556895, 2.302924, 0.2884302)
+bones/21/position = Vector3(1.9859091, 2.9438791, 0.070296526)
+bones/21/rotation = Quaternion(0.9976759, 0.06813823, 3.8260404e-09, -3.5005954e-08)
+bones/22/position = Vector3(-0.8300889, 2.9543862, 0.070296526)
+bones/22/rotation = Quaternion(0.99813473, -0.061050255, -4.1882135e-08, -5.645032e-08)
+bones/23/position = Vector3(1.4815508, 2.6076403, -0.9489269)
+bones/23/rotation = Quaternion(0.9995503, 0.013416984, -0.00024375686, -0.026817515)
+bones/24/position = Vector3(-0.32573122, 2.6076403, -0.93841946)
+bones/24/rotation = Quaternion(0.99954855, -0.013461824, 0.001915631, -0.026795045)
+
+[node name="Body" parent="Armature/Skeleton3D" index="0" unique_id=1461191966]
+transform = Transform3D(0.99945116, -0.033126768, 4.142716e-08, 0.03312677, 0.99945104, 3.8391434e-07, -5.4122275e-08, -3.823313e-07, 0.9999999, 0.5884174, 3.0964525, 4.263522e-07)
+
+[node name="BoneAttachment3D" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="9" unique_id=683478573]
+transform = Transform3D(0.99976784, 0.021535248, 0.00065739563, 0.021424381, -0.99692285, 0.07540493, 0.0022792362, -0.07537334, -0.9971528, -0.042030096, 1.9876728, 0.6246667)
+bone_name = "Bone"
+bone_idx = 17
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D" index="0" unique_id=695954630]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D/AnimatableBody3D" index="0" unique_id=64887908]
+shape = SubResource("CapsuleShape3D_nvbm3")
+
+[node name="BoneAttachment3D2" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="10" unique_id=582177115]
+transform = Transform3D(0.99947584, -0.032293458, 0.0022726452, -0.0323729, -0.996634, 0.075317405, -0.00016726437, -0.0753515, -0.99715704, 1.2398785, 1.9876733, 0.6141592)
+bone_name = "Bone.003"
+bone_idx = 18
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D2" index="0" unique_id=308069956]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D2/AnimatableBody3D" index="0" unique_id=1380506276]
+shape = SubResource("CapsuleShape3D_afm6t")
+
+[node name="BoneAttachment3D3" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="11" unique_id=1447250971]
+transform = Transform3D(0.9994606, 0.030414896, 0.01238708, 0.030536694, -0.99948597, -0.00976522, 0.012083704, 0.010138213, -0.99987566, 1.7337255, 2.365969, 0.33046025)
+bone_name = "Bone.006"
+bone_idx = 19
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D3" index="0" unique_id=1467843958]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D3/AnimatableBody3D" index="0" unique_id=1436056769]
+shape = SubResource("CapsuleShape3D_f6wq7")
+
+[node name="BoneAttachment3D4" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="12" unique_id=1155603871]
+transform = Transform3D(0.9995085, -0.031196507, 0.003090392, -0.031105388, -0.999175, -0.026105851, 0.0039022544, 0.025996892, -0.9996544, -0.556895, 2.302924, 0.2884302)
+bone_name = "Bone.009"
+bone_idx = 20
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D4" index="0" unique_id=1172391763]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D4/AnimatableBody3D" index="0" unique_id=1250923609]
+shape = SubResource("CapsuleShape3D_oswh7")
+
+[node name="BoneAttachment3D5" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="13" unique_id=1669484416]
+transform = Transform3D(0.9907143, 0.13595973, 2.8638096e-09, 0.13595971, -0.99071443, 7.037059e-08, 1.2404783e-08, -6.93278e-08, -1, 1.9859091, 2.9438791, 0.070296526)
+bone_name = "Bone.012"
+bone_idx = 21
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D5" index="0" unique_id=2043887292]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D5/AnimatableBody3D" index="0" unique_id=644302428]
+shape = SubResource("CapsuleShape3D_chw0c")
+
+[node name="BoneAttachment3D6" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="14" unique_id=559835427]
+transform = Transform3D(0.9925457, -0.121872745, -7.671541e-08, -0.12187276, -0.9925457, 1.1780388e-07, -9.050064e-08, -1.07576206e-07, -0.99999994, -0.8300889, 2.9543862, 0.070296526)
+bone_name = "Bone.015"
+bone_idx = 22
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D6" index="0" unique_id=155009437]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D6/AnimatableBody3D" index="0" unique_id=1157871233]
+shape = SubResource("CapsuleShape3D_f7mxv")
+
+[node name="BoneAttachment3D7" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="15" unique_id=1319128009]
+transform = Transform3D(0.99963987, 0.026808826, -0.001206915, 0.026834974, -0.9982016, 0.053604376, 0.0002323259, -0.05361745, -0.9985616, 1.4815508, 2.6076403, -0.9489269)
+bone_name = "Bone.018"
+bone_idx = 23
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D7" index="0" unique_id=1700825715]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D7/AnimatableBody3D" index="0" unique_id=1369459632]
+shape = SubResource("CapsuleShape3D_goj0t")
+
+[node name="BoneAttachment3D8" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="16" unique_id=1139852436]
+transform = Transform3D(0.9996301, -0.02680883, 0.004550952, -0.027014146, -0.9982017, 0.053514313, 0.0031081112, -0.053617466, -0.99855673, -0.32573122, 2.6076403, -0.93841946)
+bone_name = "Bone.021"
+bone_idx = 24
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D8" index="0" unique_id=1378338197]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D8/AnimatableBody3D" index="0" unique_id=1244230781]
+shape = SubResource("CapsuleShape3D_roxuc")
+
+[node name="BoneAttachment3D9" type="BoneAttachment3D" parent="Armature/Skeleton3D" index="17" unique_id=931857023]
+transform = Transform3D(0.99945116, -0.033126768, 4.142716e-08, 0.03312677, 0.99945104, 3.8391434e-07, -5.4122275e-08, -3.823313e-07, 0.9999999, 0.5884174, 3.0964525, 4.263522e-07)
+bone_name = "Body"
+bone_idx = 0
+
+[node name="AnimatableBody3D" type="StaticBody3D" parent="Armature/Skeleton3D/BoneAttachment3D9" index="0" unique_id=177244002]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Armature/Skeleton3D/BoneAttachment3D9/AnimatableBody3D" index="0" unique_id=845189947]
+shape = SubResource("CapsuleShape3D_m1mf6")
+
+[node name="AnimationPlayer" parent="." index="87" unique_id=851781800]
+autoplay = &"Walk"

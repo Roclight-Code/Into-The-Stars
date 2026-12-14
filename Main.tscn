@@ -27,6 +27,7 @@
 [ext_resource type="Shader" uid="uid://hgw17nmktdxw" path="res://shaders/camera_monitor.gdshader" id="24_xrxkg"]
 [ext_resource type="Shader" uid="uid://bfiyr2e33toyx" path="res://shaders/edge_view.gdshader" id="26_sqvbp"]
 [ext_resource type="Shader" uid="uid://cg2b8rwd68ab7" path="res://shaders/camera_copier.gdshader" id="27_sqvbp"]
+[ext_resource type="PackedScene" uid="uid://k3grw2fhtvrg" path="res://watcher_animation.tscn" id="28_hri7i"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_c4s4q"]
 size = Vector3(1, 0.5, 1)
@@ -334,6 +335,12 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="Watcher2" parent="." unique_id=1006274493 instance=ExtResource("28_hri7i")]
+transform = Transform3D(0.53481716, 0, 0.8449678, 0, 1, 0, -0.8449678, 0, 0.53481716, -6.2974205, 11.697474, -1.2394748)
+
+[node name="Watcher3" parent="." unique_id=2078368757 instance=ExtResource("28_hri7i")]
+transform = Transform3D(0.65080404, 0, 0.75924575, 0, 1, 0, -0.75924575, 0, 0.65080404, 18.30824, 0, -9.6426735)
 
 [editable path="Player"]
 [editable path="Generator"]
