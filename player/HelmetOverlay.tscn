@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://ubhqixn7of6k" path="res://player/helmet_overlay.gd" id="1_2grr5"]
 [ext_resource type="Shader" uid="uid://ejpwloppp0lf" path="res://shaders/HelmetOverlay.gdshader" id="1_k56ud"]
+[ext_resource type="Texture2D" uid="uid://dxlg3lcvxynvb" path="res://textures/visor_cracks_01.png" id="3_iul13"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ayyc1"]
 shader = ExtResource("1_k56ud")
@@ -11,6 +12,38 @@ shader_parameter/frame_size = 0.06
 shader_parameter/corner_radius = 0.18
 shader_parameter/edge_softness = 0.004
 shader_parameter/vignette = 0.35
+shader_parameter/shake_offset = Vector2(0, 0)
+shader_parameter/shake_roll = 0.0
+shader_parameter/wear_seed = 1.0
+shader_parameter/scratch_amount = 0.0
+shader_parameter/scratch_opacity = 0.6
+shader_parameter/scratch_scale = 1.0
+shader_parameter/scratch_thickness = 1.0
+shader_parameter/scratch_color = Color(0.85, 0.93, 1, 1)
+shader_parameter/scratch_base_visibility = 0.25
+shader_parameter/glint_pos = Vector2(0.5, 0.3)
+shader_parameter/glint_strength = 0.8
+shader_parameter/glint_radius = 0.35
+shader_parameter/crack_points = PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/crack_tex = ExtResource("3_iul13")
+shader_parameter/crack_size = 1.0
+shader_parameter/crack_lod = 1.0
+shader_parameter/crack_opacity = 0.85
+shader_parameter/crack_base_visibility = 0.55
+shader_parameter/crack_refraction = 0.02
+shader_parameter/crack_edge_light = 3.0
+shader_parameter/crack_color = Color(0.92, 0.97, 1, 1)
+shader_parameter/oil_amount = 0.0
+shader_parameter/oil_opacity = 0.15
+shader_parameter/oil_scale = 2.5
+shader_parameter/oil_streak = 0.4
+shader_parameter/oil_blur = 2.5
+shader_parameter/oil_distortion = 0.02
+shader_parameter/oil_iridescence = 0.25
+shader_parameter/oil_color = Color(0.1, 0.08, 0.04, 1)
+shader_parameter/dirt_amount = 0.0
+shader_parameter/dirt_opacity = 0.5
+shader_parameter/dirt_color = Color(0.09, 0.07, 0.05, 1)
 
 [node name="HelmetOverlay" type="CanvasLayer" unique_id=573835647]
 script = ExtResource("1_2grr5")

@@ -33,10 +33,16 @@ uniform vec2 shake_offset = vec2(0.0);   // visor slide, in screen-height units
 uniform float shake_roll = 0.0;          // radians
 
 // ---- Cracks ----
+// ---- Cracks ----
 group_uniforms cracks;
 uniform vec3 crack_points[4];            // x,y = impact position (screen UV), z = severity 0..1
+uniform sampler2D crack_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform float crack_size = 1.0;          // how big the photo is on screen (height units)
+uniform float crack_lod = 1.0;           // blur/mip level, raise if cracks look noisy
 uniform float crack_opacity : hint_range(0.0, 1.0) = 0.85;
 uniform float crack_base_visibility : hint_range(0.0, 1.0) = 0.55;
+uniform float crack_refraction = 0.02;   // how much cracks bend the view
+uniform float crack_edge_light = 3.0;    // bright edge on one side of each crack
 uniform vec4 crack_color : source_color = vec4(0.92, 0.97, 1.0, 1.0);
 group_uniforms;
 
@@ -138,51 +144,35 @@ float dust_layer(vec2 p, float amount) {
     return smoothstep(r, r * 0.4, length(f - c));
 }
 
-// Spider-web crack around one impact point: radial cracks + broken rings + a crushed center.
-float crack_at(vec2 p, vec3 c, float sd, float px) {
-    float sv = c.z;
-    if (sv <= 0.001) return 0.0;
-    vec2 v = p - c.xy;
-    float r = length(v);
-    float reach = 0.08 + 0.30 * sv;
-    if (r > reach) return 0.0;
+// Reveals the crack photo around each impact. Returns 0..1 crack height.
+float crack_height(vec2 p, float aspect) {
+    float h = 0.0;
+    for (int i = 0; i < 4; i++) {
+        vec3 c = crack_points[i];
+        float sv = c.z;
+        if (sv <= 0.001) continue;
 
-    float res = 0.0;
+        vec2 v = p - (c.xy - 0.5) * vec2(aspect, 1.0);
+        float sd = float(i) + wear_seed * 3.0;
 
-    // radial cracks (more of them appear as severity grows)
-    for (int i = 0; i < 9; i++) {
-        float fi = float(i);
-        if (hash21(vec2(fi, sd) + 41.3) > 0.35 + sv * 0.65) continue;
-        float h1 = hash21(vec2(fi, sd) + 7.1);
-        float h2 = hash21(vec2(fi, sd) + 23.9);
-        float ang = (fi + h1 * 0.7) / 9.0 * 6.28318 + sd;
-        vec2 dir = vec2(cos(ang), sin(ang));
-        float along = dot(v, dir);
-        float len = reach * mix(0.35, 1.0, h2);
-        if (along < 0.0 || along > len) continue;
-        float across = dot(v, vec2(-dir.y, dir.x));
-        across -= (vnoise(vec2(along * 45.0, fi * 3.7 + sd)) - 0.5) * 0.014; // jagged
-        float t = along / len;
-        float w = px * mix(1.8, 0.6, t);   // thick at the impact, thin at the tip
-        float line = 1.0 - smoothstep(0.0, w, abs(across));
-        res = max(res, line * (1.0 - smoothstep(0.6, 1.0, t)));
+        // growing reveal with a ragged edge
+        float reach = 0.10 + 0.50 * sv;
+        float edge_r = length(v) + (vnoise(v * 14.0 + sd) - 0.5) * 0.08;
+        float reveal = 1.0 - smoothstep(reach * 0.75, reach, edge_r);
+        if (reveal <= 0.0) continue;
+
+        // random rotation and mirror per impact slot
+        float ang = hash21(vec2(sd, 3.7)) * 6.28318;
+        vec2 rv = vec2(cos(ang) * v.x + sin(ang) * v.y,
+                      -sin(ang) * v.x + cos(ang) * v.y);
+        if (hash21(vec2(sd, 8.1)) > 0.5) rv.x = -rv.x;
+
+        vec2 uv = rv / crack_size + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
+
+        h = max(h, textureLod(crack_tex, uv, crack_lod).r * reveal);
     }
-
-    // concentric web rings, with gaps; more rings as severity grows
-    vec2 ad = v / max(r, 0.0001);
-    for (int k = 1; k <= 4; k++) {
-        float fk = float(k);
-        if (sv < fk * 0.2) continue;
-        float rk = reach * fk / 4.5;
-        float wob = (vnoise(ad * 2.5 + fk * 9.0 + sd) - 0.5) * 0.02;
-        float ring = 1.0 - smoothstep(0.0, px * 1.1, abs(r + wob - rk));
-        float gaps = smoothstep(0.45, 0.6, vnoise(ad * 1.8 + fk * 11.0 + sd * 2.0));
-        res = max(res, ring * gaps * 0.7);
-    }
-
-    // crushed center
-    res = max(res, 1.0 - smoothstep(0.0, 0.012 + 0.01 * sv, r));
-    return res;
+    return h;
 }
 
 void fragment() {
@@ -252,16 +242,25 @@ void fragment() {
     }
 
     // ---------- CRACKS ----------
-    float crack = 0.0;
-    for (int i = 0; i < 4; i++) {
-        vec3 c = crack_points[i];
-        crack = max(crack, crack_at(p, vec3((c.xy - 0.5) * vec2(aspect, 1.0), c.z), float(i) + wear_seed * 3.0, SCREEN_PIXEL_SIZE.y));
-    }
-    if (crack > 0.001) {
+    // ---------- CRACKS ----------
+    float ch = crack_height(p, aspect);
+    if (ch > 0.001) {
+        float e = SCREEN_PIXEL_SIZE.y * 1.5;
+        vec2 g = vec2(crack_height(p + vec2(e, 0.0), aspect) - ch,
+                      crack_height(p + vec2(0.0, e), aspect) - ch);
+
+        // the glass bends the view behind each crack
+        float m = clamp(ch * 2.0, 0.0, 1.0);
+        vec3 seen = textureLod(screen_tex, SCREEN_UV + g * crack_refraction * 10.0, 0.0).rgb;
+        col = over(vec4(seen, m), col);
+
+        // light catching one side of each crack
         vec2 gd2 = (UV - glint_pos) * vec2(aspect, 1.0);
         float glint2 = glint_strength * exp(-pow(length(gd2) / max(glint_radius, 0.001), 2.0));
         float vis2 = clamp(crack_base_visibility + glint2, 0.0, 1.0);
-        col = over(vec4(crack_color.rgb, crack * crack_opacity * vis2), col);
+        float edge_lit = max(dot(g, normalize(vec2(-0.6, -0.8))), 0.0) * crack_edge_light;
+        float lit = clamp(ch * 0.6 + edge_lit, 0.0, 1.0);
+        col = over(vec4(crack_color.rgb, lit * crack_opacity * vis2), col);
     }
 
     COLOR = mix(col, frame_color, frame);

@@ -311,7 +311,7 @@ memory_viewport = NodePath("MemoryViewport")
 copier = NodePath("MemoryViewport/Copier")
 camera = NodePath("FeedViewport/FeedCamera")
 edge_quad = NodePath("FeedViewport/FeedCamera/EdgeView")
-edge_view = true
+mode = 0
 
 [node name="FeedViewport" type="SubViewport" parent="CameraMonitor" unique_id=141409995]
 size = Vector2i(640, 360)
