@@ -73,6 +73,7 @@ const _SYNCED: Array[StringName] = [
 		_push(&"crack_opacity")
 
 const MAX_CRACKS := 4   # must match crack_points[4] in the shader
+const MERGE_DIST := 0.3   # how close (screen UV) counts as the same crack
 
 var _jolt := Vector3.ZERO        # x, y = slide, z = roll (radians)
 var _jolt_vel := Vector3.ZERO
@@ -116,21 +117,35 @@ func jolt(dir: Vector2 = Vector2.ZERO, strength: float = 1.0) -> void:
 # New impact site while there's room, otherwise the weakest crack gets worse.
 # Existing cracks also spread a little with every impact.
 func add_crack(severity: float = 0.35, at_uv: Vector2 = Vector2(-1, -1)) -> void:
+	var uv := at_uv
+	if uv.x < 0.0:
+		uv = Vector2(randf_range(0.2, 0.8), randf_range(0.2, 0.8))
+
+	# near an existing crack? that one takes the hit
+	var target := -1
 	for i in _cracks.size():
-		_animate_crack(i, _cracks[i].z + severity * 0.25)
-	if _cracks.size() < MAX_CRACKS:
-		var uv := at_uv
-		if uv.x < 0.0:
-			uv = Vector2(randf_range(0.2, 0.8), randf_range(0.2, 0.8))
+		var d := Vector2((_cracks[i].x - uv.x) * 1.78, _cracks[i].y - uv.y).length()
+		if d < MERGE_DIST:
+			target = i
+			break
+
+	# every other crack spreads a little
+	for i in _cracks.size():
+		if i != target:
+			_animate_crack(i, _cracks[i].z + severity * 0.25)
+
+	if target >= 0:
+		_animate_crack(target, _cracks[target].z + severity)
+	elif _cracks.size() < MAX_CRACKS:
 		_cracks.append(Vector3(uv.x, uv.y, 0.0))
 		_animate_crack(_cracks.size() - 1, severity)
 	else:
+		# visor is full: the weakest crack gets worse
 		var weakest := 0
 		for i in _cracks.size():
 			if _cracks[i].z < _cracks[weakest].z:
 				weakest = i
 		_animate_crack(weakest, _cracks[weakest].z + severity)
-
 
 func clear_cracks() -> void:
 	_cracks.clear()
