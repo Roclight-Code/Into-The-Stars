@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+@onready var _frame: Control = $FrameShake
+
 # --- Visor wear (shows up in the Inspector on the HelmetOverlay node) ---
 # Names match the shader uniforms so one helper can push them all.
 
@@ -99,6 +101,11 @@ func _process(delta: float) -> void:
 	_jolt += _jolt_vel * delta
 	_mat.set_shader_parameter(&"shake_offset", Vector2(_jolt.x, _jolt.y))
 	_mat.set_shader_parameter(&"shake_roll", _jolt.z)
+	var h := get_viewport().get_visible_rect().size.y
+	_frame.pivot_offset = _frame.size * 0.5
+	_frame.scale = Vector2.ONE * 1.05
+	_frame.position = Vector2(_jolt.x, _jolt.y) * h
+	_frame.rotation = _jolt.z
 
 
 # dir: x = push toward the player's right, y = push backward. Zero = random.

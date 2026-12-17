@@ -5,10 +5,14 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 // ---- Visor shape / glass (unchanged) ----
 uniform vec4 frame_color : source_color = vec4(0.04, 0.04, 0.06, 1.0);
 uniform vec4 glass_tint : source_color = vec4(0.4, 0.7, 1.0, 0.06);
-uniform float frame_size = 0.06;      // thickness of the border
+uniform float frame_top = -0.4;     // negative = pushed off screen (no border)
+uniform float frame_side = -0.4;
+uniform float frame_bottom = -0.4;  // thickness of the bottom border
 uniform float corner_radius = 0.18;   // roundness of the visor opening
 uniform float edge_softness = 0.004;
 uniform float vignette = 0.35;        // darkening toward the edges
+uniform float edge_distortion : hint_range(0.0, 0.6) = 0.22; // how much the edges curve
+uniform float edge_chroma : hint_range(0.0, 0.02) = 0.004;   // color fringing at the edges
 
 // ---- Wear: general ----
 group_uniforms wear;
@@ -175,6 +179,13 @@ float crack_height(vec2 p, float aspect) {
 	return h;
 }
 
+// bends a screen position outward from the center, more toward the edges
+vec2 curve_uv(vec2 uv, float aspect, float k) {
+	vec2 c = (uv - 0.5) * vec2(aspect, 1.0);
+	c *= 1.0 + k * dot(c, c);
+	return vec2(c.x / aspect, c.y) + 0.5;
+}
+
 void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
 	float aspect = res.x / res.y;
@@ -185,9 +196,12 @@ void fragment() {
 	float sr = sin(shake_roll);
 	p = vec2(cr * p.x + sr * p.y, -sr * p.x + cr * p.y);
 
-	// rounded-rectangle distance: negative inside the opening
-	vec2 half_size = vec2(0.5 * aspect, 0.5) - vec2(frame_size);
-	vec2 q0 = abs(p) - (half_size - vec2(corner_radius));
+// visor opening: each side has its own thickness (y grows downward)
+	float top_edge = -0.5 + frame_top;
+	float bottom_edge = 0.5 - frame_bottom;
+	vec2 half_size = vec2(0.5 * aspect - frame_side, (bottom_edge - top_edge) * 0.5);
+	vec2 center = vec2(0.0, (bottom_edge + top_edge) * 0.5);
+	vec2 q0 = abs(p - center) - (half_size - vec2(corner_radius));
 	float d = length(max(q0, 0.0)) + min(max(q0.x, q0.y), 0.0) - corner_radius;
 
 	float frame = smoothstep(-edge_softness, edge_softness, d);
@@ -196,7 +210,12 @@ void fragment() {
 	glass.a += smoothstep(-0.25, 0.0, d) * vignette;
 	glass.rgb = mix(glass.rgb, vec3(0.0), smoothstep(-0.25, 0.0, d));
 
-	vec4 col = glass;
+		// curved glass: sample the world through a bent view, with slight color fringing
+	vec3 world = vec3(
+		texture(screen_tex, curve_uv(SCREEN_UV, aspect, edge_distortion + edge_chroma * 5.0)).r,
+		texture(screen_tex, curve_uv(SCREEN_UV, aspect, edge_distortion)).g,
+		texture(screen_tex, curve_uv(SCREEN_UV, aspect, edge_distortion - edge_chroma * 5.0)).b);
+	vec4 col = over(glass, vec4(world, 1.0));
 	vec2 q = p + vec2(wear_seed * 13.7, wear_seed * 7.3);
 
 	// ---------- OIL (blurs + warps what's behind it, plus a faint tint) ----------
