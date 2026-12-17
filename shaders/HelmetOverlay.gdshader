@@ -67,201 +67,201 @@ group_uniforms;
 
 // ---------------- helpers ----------------
 float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
 }
 
 vec2 hash22(vec2 p) {
-    return vec2(hash21(p), hash21(p + 41.37));
+	return vec2(hash21(p), hash21(p + 41.37));
 }
 
 float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash21(i);
-    float b = hash21(i + vec2(1.0, 0.0));
-    float c = hash21(i + vec2(0.0, 1.0));
-    float d = hash21(i + vec2(1.0, 1.0));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-        v += a * vnoise(p);
-        p = p * 2.03 + 17.3;
-        a *= 0.5;
-    }
-    return v / 0.9375;
+	float v = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 4; i++) {
+		v += a * vnoise(p);
+		p = p * 2.03 + 17.3;
+		a *= 0.5;
+	}
+	return v / 0.9375;
 }
 
 // non-premultiplied "top over bottom"
 vec4 over(vec4 top, vec4 bottom) {
-    float a = top.a + bottom.a * (1.0 - top.a);
-    vec3 c = (top.rgb * top.a + bottom.rgb * bottom.a * (1.0 - top.a)) / max(a, 0.00001);
-    return vec4(c, a);
+	float a = top.a + bottom.a * (1.0 - top.a);
+	vec3 c = (top.rgb * top.a + bottom.rgb * bottom.a * (1.0 - top.a)) / max(a, 0.00001);
+	return vec4(c, a);
 }
 
 // One layer of random straight scratches, one per grid cell at most.
 float scratch_layer(vec2 p, float cells, float chance, float width, float salt) {
-    vec2 g = p * cells;
-    vec2 id = floor(g);
-    float result = 0.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 cell = id + vec2(float(x), float(y));
-            if (hash21(cell + salt) > chance) continue;
+	vec2 g = p * cells;
+	vec2 id = floor(g);
+	float result = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 cell = id + vec2(float(x), float(y));
+			if (hash21(cell + salt) > chance) continue;
 
-            vec2 center = cell + hash22(cell + salt + 3.1);
-            float ang = hash21(cell + salt + 9.7) * 6.28318;
-            vec2 dir = vec2(cos(ang), sin(ang));
-            float hl = mix(0.2, 0.9, hash21(cell + salt + 5.3)); // half length, in cells
+			vec2 center = cell + hash22(cell + salt + 3.1);
+			float ang = hash21(cell + salt + 9.7) * 6.28318;
+			vec2 dir = vec2(cos(ang), sin(ang));
+			float hl = mix(0.2, 0.9, hash21(cell + salt + 5.3)); // half length, in cells
 
-            vec2 dv = g - center;
-            float t = clamp(dot(dv, dir), -hl, hl);
-            float dist = length(dv - dir * t) / cells;
+			vec2 dv = g - center;
+			float t = clamp(dot(dv, dir), -hl, hl);
+			float dist = length(dv - dir * t) / cells;
 
-            float line = 1.0 - smoothstep(0.0, width, dist);
-            float taper = 1.0 - pow(abs(t) / hl, 3.0);   // fade out at the ends
-            float bright = mix(0.3, 1.0, hash21(cell + salt + 1.9));
-            result = max(result, line * taper * bright);
-        }
-    }
-    return result;
+			float line = 1.0 - smoothstep(0.0, width, dist);
+			float taper = 1.0 - pow(abs(t) / hl, 3.0);   // fade out at the ends
+			float bright = mix(0.3, 1.0, hash21(cell + salt + 1.9));
+			result = max(result, line * taper * bright);
+		}
+	}
+	return result;
 }
 
 // Tiny dust specks
 float dust_layer(vec2 p, float amount) {
-    vec2 g = p * 90.0;
-    vec2 id = floor(g);
-    vec2 f = fract(g);
-    if (hash21(id + 91.7) > amount * 0.12) return 0.0;
-    vec2 c = hash22(id + 13.1) * 0.6 + 0.2;
-    float r = mix(0.08, 0.3, hash21(id + 5.5));
-    return smoothstep(r, r * 0.4, length(f - c));
+	vec2 g = p * 90.0;
+	vec2 id = floor(g);
+	vec2 f = fract(g);
+	if (hash21(id + 91.7) > amount * 0.12) return 0.0;
+	vec2 c = hash22(id + 13.1) * 0.6 + 0.2;
+	float r = mix(0.08, 0.3, hash21(id + 5.5));
+	return smoothstep(r, r * 0.4, length(f - c));
 }
 
 // Reveals the crack photo around each impact. Returns 0..1 crack height.
 float crack_height(vec2 p, float aspect) {
-    float h = 0.0;
-    for (int i = 0; i < 4; i++) {
-        vec3 c = crack_points[i];
-        float sv = c.z;
-        if (sv <= 0.001) continue;
+	float h = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec3 c = crack_points[i];
+		float sv = c.z;
+		if (sv <= 0.001) continue;
 
-        vec2 v = p - (c.xy - 0.5) * vec2(aspect, 1.0);
-        float sd = float(i) + wear_seed * 3.0;
+		vec2 v = p - (c.xy - 0.5) * vec2(aspect, 1.0);
+		float sd = float(i) + wear_seed * 3.0;
 
-        // growing reveal with a ragged edge
-        float reach = 0.10 + 0.50 * sv;
-        float edge_r = length(v) + (vnoise(v * 14.0 + sd) - 0.5) * 0.08;
-        float reveal = 1.0 - smoothstep(reach * 0.75, reach, edge_r);
-        if (reveal <= 0.0) continue;
+		// growing reveal with a ragged edge
+		float reach = 0.10 + 0.50 * sv;
+		float edge_r = length(v) + (vnoise(v * 14.0 + sd) - 0.5) * 0.08;
+		float reveal = 1.0 - smoothstep(reach * 0.75, reach, edge_r);
+		if (reveal <= 0.0) continue;
 
-        // random rotation and mirror per impact slot
-        float ang = hash21(vec2(sd, 3.7)) * 6.28318;
-        vec2 rv = vec2(cos(ang) * v.x + sin(ang) * v.y,
-                      -sin(ang) * v.x + cos(ang) * v.y);
-        if (hash21(vec2(sd, 8.1)) > 0.5) rv.x = -rv.x;
+		// random rotation and mirror per impact slot
+		float ang = hash21(vec2(sd, 3.7)) * 6.28318;
+		vec2 rv = vec2(cos(ang) * v.x + sin(ang) * v.y,
+					  -sin(ang) * v.x + cos(ang) * v.y);
+		if (hash21(vec2(sd, 8.1)) > 0.5) rv.x = -rv.x;
 
-        vec2 uv = rv / crack_size + 0.5;
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
+		vec2 uv = rv / crack_size + 0.5;
+		if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
 
-        h = max(h, textureLod(crack_tex, uv, crack_lod).r * reveal);
-    }
-    return h;
+		h = max(h, textureLod(crack_tex, uv, crack_lod).r * reveal);
+	}
+	return h;
 }
 
 void fragment() {
-    vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
-    float aspect = res.x / res.y;
+	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
+	float aspect = res.x / res.y;
 
-    // centered coords, x scaled so corners are round, not stretched
-        vec2 p = (UV - 0.5) * vec2(aspect, 1.0) - shake_offset;
-    float cr = cos(shake_roll);
-    float sr = sin(shake_roll);
-    p = vec2(cr * p.x + sr * p.y, -sr * p.x + cr * p.y);
+	// centered coords, x scaled so corners are round, not stretched
+		vec2 p = (UV - 0.5) * vec2(aspect, 1.0) - shake_offset;
+	float cr = cos(shake_roll);
+	float sr = sin(shake_roll);
+	p = vec2(cr * p.x + sr * p.y, -sr * p.x + cr * p.y);
 
-    // rounded-rectangle distance: negative inside the opening
-    vec2 half_size = vec2(0.5 * aspect, 0.5) - vec2(frame_size);
-    vec2 q0 = abs(p) - (half_size - vec2(corner_radius));
-    float d = length(max(q0, 0.0)) + min(max(q0.x, q0.y), 0.0) - corner_radius;
+	// rounded-rectangle distance: negative inside the opening
+	vec2 half_size = vec2(0.5 * aspect, 0.5) - vec2(frame_size);
+	vec2 q0 = abs(p) - (half_size - vec2(corner_radius));
+	float d = length(max(q0, 0.0)) + min(max(q0.x, q0.y), 0.0) - corner_radius;
 
-    float frame = smoothstep(-edge_softness, edge_softness, d);
+	float frame = smoothstep(-edge_softness, edge_softness, d);
 
-    vec4 glass = glass_tint;
-    glass.a += smoothstep(-0.25, 0.0, d) * vignette;
-    glass.rgb = mix(glass.rgb, vec3(0.0), smoothstep(-0.25, 0.0, d));
+	vec4 glass = glass_tint;
+	glass.a += smoothstep(-0.25, 0.0, d) * vignette;
+	glass.rgb = mix(glass.rgb, vec3(0.0), smoothstep(-0.25, 0.0, d));
 
-    vec4 col = glass;
-    vec2 q = p + vec2(wear_seed * 13.7, wear_seed * 7.3);
+	vec4 col = glass;
+	vec2 q = p + vec2(wear_seed * 13.7, wear_seed * 7.3);
 
-    // ---------- OIL (blurs + warps what's behind it, plus a faint tint) ----------
-    if (oil_amount > 0.001) {
-        vec2 wp = q * oil_scale;
-        wp.x *= mix(1.0, 0.35, oil_streak);
-        vec2 warp = vec2(fbm(wp + 3.1), fbm(wp + 8.7)) - 0.5;
-        float n = fbm(wp + warp * 2.5);
-        float thresh = mix(0.72, 0.40, oil_amount);
-        float mask = smoothstep(thresh, thresh + 0.18, n);
+	// ---------- OIL (blurs + warps what's behind it, plus a faint tint) ----------
+	if (oil_amount > 0.001) {
+		vec2 wp = q * oil_scale;
+		wp.x *= mix(1.0, 0.35, oil_streak);
+		vec2 warp = vec2(fbm(wp + 3.1), fbm(wp + 8.7)) - 0.5;
+		float n = fbm(wp + warp * 2.5);
+		float thresh = mix(0.72, 0.40, oil_amount);
+		float mask = smoothstep(thresh, thresh + 0.18, n);
 
-        vec3 seen = textureLod(screen_tex, SCREEN_UV + warp * mask * oil_distortion, mask * oil_blur).rgb;
-        col = over(vec4(seen, mask), col);
+		vec3 seen = textureLod(screen_tex, SCREEN_UV + warp * mask * oil_distortion, mask * oil_blur).rgb;
+		col = over(vec4(seen, mask), col);
 
-        vec3 irid = 0.5 + 0.5 * cos(6.28318 * (n * 1.5 + vec3(0.0, 0.33, 0.67)));
-        vec3 tint = mix(oil_color.rgb, irid, oil_iridescence);
-        col = over(vec4(tint, mask * oil_opacity), col);
-    }
+		vec3 irid = 0.5 + 0.5 * cos(6.28318 * (n * 1.5 + vec3(0.0, 0.33, 0.67)));
+		vec3 tint = mix(oil_color.rgb, irid, oil_iridescence);
+		col = over(vec4(tint, mask * oil_opacity), col);
+	}
 
-    // ---------- DIRT (edge grime, blotches, dust specks) ----------
-    if (dirt_amount > 0.001) {
-        float edge = smoothstep(-0.3, 0.0, d);
-        float blotch = fbm(q * 4.0 + 11.0);
-        float grime = smoothstep(0.55 - dirt_amount * 0.25, 0.95, blotch + edge * 0.3) * dirt_amount;
-        float dust = dust_layer(q, dirt_amount);
-        float da = clamp(grime * 0.6 + dust, 0.0, 1.0) * dirt_opacity;
-        col = over(vec4(dirt_color.rgb, da), col);
-    }
+	// ---------- DIRT (edge grime, blotches, dust specks) ----------
+	if (dirt_amount > 0.001) {
+		float edge = smoothstep(-0.3, 0.0, d);
+		float blotch = fbm(q * 4.0 + 11.0);
+		float grime = smoothstep(0.55 - dirt_amount * 0.25, 0.95, blotch + edge * 0.3) * dirt_amount;
+		float dust = dust_layer(q, dirt_amount);
+		float da = clamp(grime * 0.6 + dust, 0.0, 1.0) * dirt_opacity;
+		col = over(vec4(dirt_color.rgb, da), col);
+	}
 
-    // ---------- SCRATCHES (flare up near the glint position) ----------
-    if (scratch_amount > 0.001) {
-        float w = SCREEN_PIXEL_SIZE.y * scratch_thickness * 0.75;
-        float s = 0.0;
-        s = max(s, scratch_layer(q, 30.0 * scratch_scale, scratch_amount * 0.30, w, 0.0));  // fine
-        s = max(s, scratch_layer(q, 12.0 * scratch_scale, scratch_amount * 0.25, w, 50.0)); // medium
-        s = max(s, scratch_layer(q, 4.0 * scratch_scale, scratch_amount * 0.30, w * 1.3, 100.0)); // long
+	// ---------- SCRATCHES (flare up near the glint position) ----------
+	if (scratch_amount > 0.001) {
+		float w = SCREEN_PIXEL_SIZE.y * scratch_thickness * 0.75;
+		float s = 0.0;
+		s = max(s, scratch_layer(q, 30.0 * scratch_scale, scratch_amount * 0.30, w, 0.0));  // fine
+		s = max(s, scratch_layer(q, 12.0 * scratch_scale, scratch_amount * 0.25, w, 50.0)); // medium
+		s = max(s, scratch_layer(q, 4.0 * scratch_scale, scratch_amount * 0.30, w * 1.3, 100.0)); // long
 
-        vec2 gd = (UV - glint_pos) * vec2(aspect, 1.0);
-        float glint = glint_strength * exp(-pow(length(gd) / max(glint_radius, 0.001), 2.0));
-        float vis = clamp(scratch_base_visibility + glint, 0.0, 1.0);
-        col = over(vec4(scratch_color.rgb, s * scratch_opacity * vis), col);
+		vec2 gd = (UV - glint_pos) * vec2(aspect, 1.0);
+		float glint = glint_strength * exp(-pow(length(gd) / max(glint_radius, 0.001), 2.0));
+		float vis = clamp(scratch_base_visibility + glint, 0.0, 1.0);
+		col = over(vec4(scratch_color.rgb, s * scratch_opacity * vis), col);
 
-    }
+	}
 
-    // ---------- CRACKS ----------
-    // ---------- CRACKS ----------
-    float ch = crack_height(p, aspect);
-    if (ch > 0.001) {
-        float e = SCREEN_PIXEL_SIZE.y * 1.5;
-        vec2 g = vec2(crack_height(p + vec2(e, 0.0), aspect) - ch,
-                      crack_height(p + vec2(0.0, e), aspect) - ch);
+	// ---------- CRACKS ----------
+	// ---------- CRACKS ----------
+	float ch = crack_height(p, aspect);
+	if (ch > 0.001) {
+		float e = SCREEN_PIXEL_SIZE.y * 1.5;
+		vec2 g = vec2(crack_height(p + vec2(e, 0.0), aspect) - ch,
+					  crack_height(p + vec2(0.0, e), aspect) - ch);
 
-        // the glass bends the view behind each crack
-        float m = clamp(ch * 2.0, 0.0, 1.0);
-        vec3 seen = textureLod(screen_tex, SCREEN_UV + g * crack_refraction * 10.0, 0.0).rgb;
-        col = over(vec4(seen, m), col);
+		// the glass bends the view behind each crack
+		float m = clamp(ch * 2.0, 0.0, 1.0);
+		vec3 seen = textureLod(screen_tex, SCREEN_UV + g * crack_refraction * 10.0, 0.0).rgb;
+		col = over(vec4(seen, m), col);
 
-        // light catching one side of each crack
-        vec2 gd2 = (UV - glint_pos) * vec2(aspect, 1.0);
-        float glint2 = glint_strength * exp(-pow(length(gd2) / max(glint_radius, 0.001), 2.0));
-        float vis2 = clamp(crack_base_visibility + glint2, 0.0, 1.0);
-        float edge_lit = max(dot(g, normalize(vec2(-0.6, -0.8))), 0.0) * crack_edge_light;
-        float lit = clamp(ch * 0.6 + edge_lit, 0.0, 1.0);
-        col = over(vec4(crack_color.rgb, lit * crack_opacity * vis2), col);
-    }
+		// light catching one side of each crack
+		vec2 gd2 = (UV - glint_pos) * vec2(aspect, 1.0);
+		float glint2 = glint_strength * exp(-pow(length(gd2) / max(glint_radius, 0.001), 2.0));
+		float vis2 = clamp(crack_base_visibility + glint2, 0.0, 1.0);
+		float edge_lit = max(dot(g, normalize(vec2(-0.6, -0.8))), 0.0) * crack_edge_light;
+		float lit = clamp(ch * 0.6 + edge_lit, 0.0, 1.0);
+		col = over(vec4(crack_color.rgb, lit * crack_opacity * vis2), col);
+	}
 
-    COLOR = mix(col, frame_color, frame);
+	COLOR = mix(col, frame_color, frame);
 }
