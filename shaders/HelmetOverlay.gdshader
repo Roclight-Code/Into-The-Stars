@@ -12,6 +12,9 @@ uniform float corner_radius = 0.18;   // roundness of the visor opening
 uniform float edge_softness = 0.004;
 uniform float vignette = 0.35;        // darkening toward the edges
 uniform float edge_distortion : hint_range(0.0, 0.6) = 0.22; // how much the edges curve
+uniform float edge_power : hint_range(1.0, 4.0) = 2.0;  // 1 = current look, higher = bends only at the edges
+uniform float edge_squareness : hint_range(0.0, 1.0) = 0.6; // 0 = circular (sides bend most), 1 = all four edges bend equally
+uniform float edge_smear : hint_range(0.0, 1.0) = 0.0; // 0 = clean, no stretching. 1 = full edge smear
 uniform float edge_chroma : hint_range(0.0, 0.02) = 0.004;   // color fringing at the edges
 
 // ---- Wear: general ----
@@ -45,7 +48,7 @@ uniform float crack_size = 1.0;          // how big the photo is on screen (heig
 uniform float crack_lod = 1.0;           // blur/mip level, raise if cracks look noisy
 uniform float crack_opacity : hint_range(0.0, 1.0) = 0.85;
 uniform float crack_base_visibility : hint_range(0.0, 1.0) = 0.55;
-uniform float crack_refraction = 0.02;   // how much cracks bend the view
+uniform float crack_refraction : hint_range(0.0, 0.1) = 0.02;
 uniform float crack_edge_light = 3.0;    // bright edge on one side of each crack
 uniform vec4 crack_color : source_color = vec4(0.92, 0.97, 1.0, 1.0);
 group_uniforms;
@@ -182,7 +185,15 @@ float crack_height(vec2 p, float aspect) {
 // bends a screen position outward from the center, more toward the edges
 vec2 curve_uv(vec2 uv, float aspect, float k) {
 	vec2 c = (uv - 0.5) * vec2(aspect, 1.0);
-	c *= 1.0 + k * dot(c, c);
+	float r2_corner = 0.25 * (aspect * aspect + 1.0);
+	float round_t = dot(c, c) / r2_corner;                 // circle: 0 at center, 1 at corners
+
+	vec2 n = (uv - 0.5) * 2.0;                             // -1..1 on both axes
+	float box_t = sqrt(n.x*n.x*n.x*n.x + n.y*n.y*n.y*n.y) * 0.70711;  // box: 0 at center, 1 at corners
+
+	float t = mix(round_t, box_t, edge_squareness);
+	float fit = mix(1.0 + k, 1.0, edge_smear);   // 1 + k = normalized (no smear), 1 = samples past the edge (smear)
+	c *= (1.0 + k * pow(t, edge_power)) / fit;
 	return vec2(c.x / aspect, c.y) + 0.5;
 }
 
@@ -211,11 +222,7 @@ void fragment() {
 	glass.rgb = mix(glass.rgb, vec3(0.0), smoothstep(-0.25, 0.0, d));
 
 		// curved glass: sample the world through a bent view, with slight color fringing
-	vec3 world = vec3(
-		texture(screen_tex, curve_uv(SCREEN_UV, aspect, edge_distortion + edge_chroma * 5.0)).r,
-		texture(screen_tex, curve_uv(SCREEN_UV, aspect, edge_distortion)).g,
-		texture(screen_tex, curve_uv(SCREEN_UV, aspect, edge_distortion - edge_chroma * 5.0)).b);
-	vec4 col = over(glass, vec4(world, 1.0));
+	vec4 col = glass;
 	vec2 q = p + vec2(wear_seed * 13.7, wear_seed * 7.3);
 
 	// ---------- OIL (blurs + warps what's behind it, plus a faint tint) ----------

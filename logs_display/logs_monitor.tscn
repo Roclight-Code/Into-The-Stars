@@ -28,7 +28,7 @@ shape = SubResource("BoxShape3D_ayyc1")
 [node name="FocusPoint" type="Marker3D" parent="Screen/ScreenBody/CollisionShape3D" unique_id=510395813]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.8)
 
-[node name="BackLight" type="OmniLight3D" parent="." unique_id=475718000]
+[node name="BackLight" type="OmniLight3D" parent="." unique_id=475718000 groups=["frame_light"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.3)
 light_color = Color(0.2465064, 0.98889035, 0.6241916, 1)
 light_energy = 2.0

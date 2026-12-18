@@ -29,6 +29,7 @@ window/stretch/aspect="expand"
 
 enemy=""
 exterior_camera_mount=""
+frame_light=""
 
 [input]
 

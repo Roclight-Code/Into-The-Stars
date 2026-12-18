@@ -74,6 +74,8 @@ const _SYNCED: Array[StringName] = [
 		crack_opacity = v
 		_push(&"crack_opacity")
 
+@export var sun: Light3D   # drag your main light here in the Inspector
+
 const MAX_CRACKS := 4   # must match crack_points[4] in the shader
 const MERGE_DIST := 0.3   # how close (screen UV) counts as the same crack
 
@@ -106,6 +108,9 @@ func _process(delta: float) -> void:
 	_frame.scale = Vector2.ONE * 1.05
 	_frame.position = Vector2(_jolt.x, _jolt.y) * h
 	_frame.rotation = _jolt.z
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		_update_frame_light(cam)
 
 
 # dir: x = push toward the player's right, y = push backward. Zero = random.
@@ -226,3 +231,50 @@ func _fade(prop: StringName, target: float, duration: float) -> void:
 	var tw := create_tween()
 	tw.tween_property(self, String(prop), target, duration)
 	_tweens[prop] = tw
+
+func _update_frame_light(cam: Camera3D) -> void:
+	var mat := $FrameShake/Frame.material as ShaderMaterial
+	var dir_sum := Vector3.ZERO
+	var col_sum := Color(0, 0, 0, 0)
+	for n in get_tree().get_nodes_in_group("frame_light"):
+		var l := n as Light3D
+		if l == null or not l.is_visible_in_tree():
+			continue
+		var to_light: Vector3
+		var strength := l.light_energy
+		if l is DirectionalLight3D:
+			to_light = l.global_basis.z
+		else:
+			var offset := l.global_position - cam.global_position
+			var dist := offset.length()
+			var reach := 1.0
+			if l is OmniLight3D:
+				reach = (l as OmniLight3D).omni_range
+			elif l is SpotLight3D:
+				reach = (l as SpotLight3D).spot_range
+			if dist >= reach:
+				continue
+			to_light = offset / maxf(dist, 0.001)
+			strength *= pow(1.0 - dist / reach, 2.0)   # fades out toward the edge of its range
+		var target := cam.global_position + to_light * 50.0
+		if not (l is DirectionalLight3D):
+			target = l.global_position
+		var q := PhysicsRayQueryParameters3D.create(cam.global_position, target)
+		var body := owner as CollisionObject3D
+		if body:
+			q.exclude = [body.get_rid()]     # don't let the player's own collider block the ray
+		if not cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			continue
+		var cs := cam.global_basis.inverse() * to_light
+		var front := -cs.z                                  # +1 = straight ahead, 0 = beside you, -1 = behind
+		strength *= smoothstep(-0.5, 0.25, front)           # fades out gradually as the light slides behind you
+		cs.z = front
+		dir_sum += cs * strength
+		col_sum += l.light_color * strength
+	if dir_sum.length() > 0.001:
+		mat.set_shader_parameter("light_vec", dir_sum.normalized())
+	var m := maxf(col_sum.r, maxf(col_sum.g, col_sum.b))
+	if m > 1.5:
+		col_sum = col_sum * (1.5 / m)
+	col_sum.a = 1.0
+	mat.set_shader_parameter("light_color", col_sum)
