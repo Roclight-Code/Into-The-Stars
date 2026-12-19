@@ -39,12 +39,17 @@ uniform float shake_roll = 0.0;          // radians
 group_uniforms cracks;
 uniform vec3 crack_points[4];            // x,y = impact position (screen UV), z = severity 0..1
 uniform sampler2D crack_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D crack_tex_1 : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D crack_tex_2 : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D crack_tex_3 : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform float crack_size = 1.0;          // how big the photo is on screen (height units)
 uniform float crack_lod = 1.0;           // blur/mip level, raise if cracks look noisy
 uniform float crack_opacity : hint_range(0.0, 1.0) = 0.85;
 uniform float crack_base_visibility : hint_range(0.0, 1.0) = 0.55;
 uniform float crack_refraction : hint_range(0.0, 0.1) = 0.02;
 uniform float crack_edge_light = 3.0;    // bright edge on one side of each crack
+uniform float crack_reach_min = 0.10;    // radius of a fresh crack (height units)
+uniform float crack_reach_grow = 0.50;   // extra radius at full severity
 uniform vec4 crack_color : source_color = vec4(0.92, 0.97, 1.0, 1.0);
 group_uniforms;
 
@@ -146,6 +151,13 @@ float dust_layer(vec2 p, float amount) {
 	return smoothstep(r, r * 0.4, length(f - c));
 }
 
+float sample_crack(int i, vec2 uv) {
+	if (i == 0) return textureLod(crack_tex,   uv, crack_lod).r;
+	if (i == 1) return textureLod(crack_tex_1, uv, crack_lod).r;
+	if (i == 2) return textureLod(crack_tex_2, uv, crack_lod).r;
+	return textureLod(crack_tex_3, uv, crack_lod).r;
+}
+
 // Reveals the crack photo around each impact. Returns 0..1 crack height.
 float crack_height(vec2 p, float aspect) {
 	float h = 0.0;
@@ -158,7 +170,7 @@ float crack_height(vec2 p, float aspect) {
 		float sd = float(i) + wear_seed * 3.0;
 
 		// growing reveal with a ragged edge
-		float reach = 0.10 + 0.50 * sv;
+		float reach = crack_reach_min + crack_reach_grow * sv;
 		float edge_r = length(v) + (vnoise(v * 14.0 + sd) - 0.5) * 0.08;
 		float reveal = 1.0 - smoothstep(reach * 0.75, reach, edge_r);
 		if (reveal <= 0.0) continue;
@@ -172,7 +184,7 @@ float crack_height(vec2 p, float aspect) {
 		vec2 uv = rv / crack_size + 0.5;
 		if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
 
-		h = max(h, textureLod(crack_tex, uv, crack_lod).r * reveal);
+	h = max(h, sample_crack(i, uv) * reveal);
 	}
 	return h;
 }

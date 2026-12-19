@@ -69,13 +69,14 @@ const _SYNCED: Array[StringName] = [
 @export var jolt_roll_degrees := 3.0
 @export var jolt_stiffness := 85.0       # lower than the camera spring, so the visor lags and sloshes
 @export var jolt_damping := 6.0
+@export var crack_textures: Array[Texture2D] = []   # your broken-glass photos; reused if fewer than 4
 @export_range(0.0, 1.0, 0.01) var crack_opacity := 0.85:
 	set(v):
 		crack_opacity = v
 		_push(&"crack_opacity")
 
 const MAX_CRACKS := 4   # must match crack_points[4] in the shader
-const MERGE_DIST := 0.3   # how close (screen UV) counts as the same crack
+const MERGE_DIST := 0.18   # how close (screen UV) counts as the same crack
 
 var _jolt := Vector3.ZERO        # x, y = slide, z = roll (radians)
 var _jolt_vel := Vector3.ZERO
@@ -84,6 +85,7 @@ var _cracks: Array[Vector3] = [] # x, y = screen UV, z = severity
 var _mat: ShaderMaterial
 var _tweens := {}
 
+var _tex_offset := 0
 
 func _ready() -> void:
 	_mat = $Visor.material as ShaderMaterial
@@ -91,6 +93,7 @@ func _ready() -> void:
 		_push(param)
 	_push(&"crack_opacity")
 	_push_cracks()
+	_push_crack_textures()
 
 func _process(delta: float) -> void:
 	if not _mat:
@@ -138,11 +141,6 @@ func add_crack(severity: float = 0.35, at_uv: Vector2 = Vector2(-1, -1)) -> void
 			target = i
 			break
 
-	# every other crack spreads a little
-	for i in _cracks.size():
-		if i != target:
-			_animate_crack(i, _cracks[i].z + severity * 0.25)
-
 	if target >= 0:
 		_animate_crack(target, _cracks[target].z + severity)
 	elif _cracks.size() < MAX_CRACKS:
@@ -156,10 +154,21 @@ func add_crack(severity: float = 0.35, at_uv: Vector2 = Vector2(-1, -1)) -> void
 				weakest = i
 		_animate_crack(weakest, _cracks[weakest].z + severity)
 
+# angle: 0 = hit dead ahead, +90° = right, -90° = left, ±180° = behind.
+# Returns false when the hit was behind the player (nothing visible to crack).
+func add_crack_from_angle(angle: float, severity: float = 0.35) -> bool:
+	var a := absf(angle)
+	if a > deg_to_rad(135.0):
+		return false
+	var x := 0.5 + sin(minf(a, PI * 0.5)) * 0.42 * signf(angle)
+	add_crack(severity, Vector2(x, 0.5))
+	return true
+
 func clear_cracks() -> void:
 	_cracks.clear()
+	_tex_offset = randi()
 	_push_cracks()
-
+	_push_crack_textures()
 
 func _animate_crack(i: int, target: float) -> void:
 	target = clampf(target, 0.0, 1.0)
@@ -275,3 +284,46 @@ func _update_frame_light(cam: Camera3D) -> void:
 		col_sum = col_sum * (1.5 / m)
 	col_sum.a = 1.0
 	mat.set_shader_parameter("light_color", col_sum)
+
+func _push_crack_textures() -> void:
+	if not _mat:
+		return
+	var names: Array[StringName] = [&"crack_tex", &"crack_tex_1", &"crack_tex_2", &"crack_tex_3"]
+	var list: Array = crack_textures
+	if list.is_empty():
+		# no list assigned: use the crack_tex already on the material for every slot
+		var base = _mat.get_shader_parameter(&"crack_tex")
+		if base == null:
+			return
+		list = [base]
+	for i in MAX_CRACKS:
+		_mat.set_shader_parameter(names[i], list[(i + _tex_offset) % list.size()])
+
+
+# Crack where a point in the 3D world hit the helmet, e.g. the console corner you bumped.
+func add_crack_at_world(world_pos: Vector3, severity: float = 0.35) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		add_crack(severity)
+		return
+	var local := cam.global_transform.affine_inverse() * world_pos   # camera space, -z = forward
+	var uv: Vector2
+	if local.z < -0.05:
+		uv = cam.unproject_position(world_pos) / get_viewport().get_visible_rect().size
+		uv = uv.clamp(Vector2(0.08, 0.08), Vector2(0.92, 0.92))
+	else:
+		# beside or behind the camera: put it on the edge, in that direction
+		var dir := Vector2(local.x, -local.y)
+		if dir.length() < 0.001:
+			dir = Vector2.DOWN
+		uv = Vector2(0.5, 0.5) + dir.normalized() * 0.42
+	add_crack(severity, uv)
+
+# Fallback when you only know the push direction (same x/y convention as jolt()).
+func add_crack_from_push(push: Vector2, severity: float = 0.35) -> void:
+	if push.y > 0.3:   # shoved backward: nothing in front to hit, so a random spot
+		add_crack(severity)
+		return
+	add_crack(severity, Vector2(
+			0.5 + push.x * 0.3 + randf_range(-0.06, 0.06),
+			0.6 + randf_range(-0.06, 0.06)))

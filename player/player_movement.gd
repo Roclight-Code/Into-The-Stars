@@ -44,6 +44,17 @@ var _kick_vel := Vector3.ZERO
 var _shake := 0.0
 var _control_loss := 0.0
 
+@export_group("Fling")
+@export var fling_speed := 9.0           # m/s at strength 1
+@export var fling_decay := 12.0          # lower = flies further (9 m/s at 12 stops in about 3.4 m)
+@export var fling_control_loss := 0.8    # seconds steering is mostly gone
+@export var impact_min_speed := 4.0      # slower wall hits do nothing
+@export var impact_max_speed := 10.0     # this fast = full severity
+@export var impact_crack_max := 0.6      # crack severity at full speed
+
+var _flinging := false
+var _shove_decay_now := 14.0
+
 var hidden := false
 
 func _ready() -> void:
@@ -58,7 +69,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			stumble()
 		return
-	
+
+	# DEBUG: F5 = crack at a point ahead and to the right (tests hit placement)
+	#if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5:
+		#var test_point: Vector3 = camera.global_position - camera.global_basis.z + camera.global_basis.x * 0.5
+		#helmet.add_crack_at_world(test_point, 0.5)
+		#return
+
+	# DEBUG: F5 / F6 / F7 = fling forward / left / right (stand 1-3 m from a wall)
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_F5: fling(-global_transform.basis.z)
+			KEY_F6: fling(-global_transform.basis.x)
+			KEY_F7: fling(global_transform.basis.x)
+
 	# Locked (e.g. zoomed in on the crank): ignore look, stand up, and mouse capture
 	if controls_locked:
 		return
@@ -121,9 +145,14 @@ func _physics_process(delta: float) -> void:
 		# the shove rides on top of normal movement and fades out
 		velocity.x += _shove.x
 		velocity.z += _shove.z
-		_shove = _shove.move_toward(Vector3.ZERO, shove_decay * delta)
+		_shove = _shove.move_toward(Vector3.ZERO, _shove_decay_now * delta)
 
+		var pre_vel := velocity
 		move_and_slide()
+		if _flinging:
+			_check_fling_impact(pre_vel)
+			if _shove.length() < 1.0:
+				_flinging = false
 	else:
 		_shove = Vector3.ZERO
 
@@ -265,7 +294,7 @@ func _process(delta: float) -> void:
 
 # push_dir: world-space direction you're shoved toward (Vector3.ZERO = random shove from behind)
 # strength: 1.0 = normal stumble
-func stumble(push_dir: Vector3 = Vector3.ZERO, strength: float = 1.0, cracks: bool = true) -> void:
+func stumble(push_dir: Vector3 = Vector3.ZERO, strength: float = 1.0, cracks: bool = true, hit_point: Variant = null) -> void:
 	strength = clampf(strength, 0.0, 2.0)
 	push_dir.y = 0.0
 	if push_dir.length() < 0.01:
@@ -284,13 +313,63 @@ func stumble(push_dir: Vector3 = Vector3.ZERO, strength: float = 1.0, cracks: bo
 
 	# body shove (not while seated or using a console)
 	if not sitting and not _transitioning and not controls_locked:
+		_shove_decay_now = shove_decay
 		_shove += push_dir * stumble_shove_speed * strength
 		_control_loss = stumble_control_loss * strength
 
 	# visor slides separately, then cracks
 	helmet.jolt(Vector2(local.x, local.z), strength)
 	if cracks:
-		helmet.add_crack(0.35 * strength)
+		if hit_point is Vector3:
+			helmet.add_crack_at_world(hit_point, 0.35 * strength)
+		else:
+			helmet.add_crack_from_push(Vector2(local.x, local.z), 0.35 * strength)
+
+# Throw the player hard. push_dir: world-space direction they're thrown toward.
+func fling(push_dir: Vector3, strength: float = 1.0) -> void:
+	push_dir.y = 0.0
+	if push_dir.length() < 0.01 or sitting or _transitioning or controls_locked:
+		return
+	push_dir = push_dir.normalized()
+	stumble(push_dir, strength, false)               # camera kick + visor slide
+	_shove = push_dir * fling_speed * strength       # replaces stumble's small shove
+	_shove_decay_now = fling_decay
+	_control_loss = fling_control_loss * strength
+	_flinging = true
+
+
+func _check_fling_impact(pre_vel: Vector3) -> void:
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal()
+		if absf(n.y) > 0.7:
+			continue   # floor / ceiling
+		var impact := -pre_vel.dot(n)
+		if impact >= impact_min_speed:
+			_flinging = false
+			_register_impact(impact, n)
+			return
+
+
+func _register_impact(impact_speed: float, normal: Vector3) -> void:
+	var t := clampf(inverse_lerp(impact_min_speed, impact_max_speed, impact_speed), 0.0, 1.0)
+	var into := -normal
+	into.y = 0.0
+	if into.length() < 0.01:
+		return
+	var local := global_transform.basis.inverse() * into.normalized()
+	var angle := atan2(local.x, -local.z)   # 0 = front, +90° = right, -90° = left
+
+	var visible_hit: bool = helmet.add_crack_from_angle(angle, lerpf(0.15, impact_crack_max, t))
+	# visible_hit == false means it hit behind the player: no crack, but this is
+	# where a hidden leak / hiss can go later.
+
+	# rebound off the wall with a stronger head snap the harder the hit
+	var away := normal
+	away.y = 0.0
+	_shove = Vector3.ZERO
+	stumble(away, 0.6 + t, false)
+
+#player.stumble(push_dir, 1.0, true, collision.get_position()) <- To call player stumble
 
 func _seat_value(prop: StringName, fallback: float) -> float:
 	if current_seat and prop in current_seat:
