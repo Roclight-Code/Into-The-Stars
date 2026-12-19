@@ -74,8 +74,6 @@ const _SYNCED: Array[StringName] = [
 		crack_opacity = v
 		_push(&"crack_opacity")
 
-@export var sun: Light3D   # drag your main light here in the Inspector
-
 const MAX_CRACKS := 4   # must match crack_points[4] in the shader
 const MERGE_DIST := 0.3   # how close (screen UV) counts as the same crack
 
@@ -91,9 +89,8 @@ func _ready() -> void:
 	_mat = $Visor.material as ShaderMaterial
 	for param in _SYNCED:
 		_push(param)
-		_push(&"crack_opacity")
-		_push_cracks()
-		
+	_push(&"crack_opacity")
+	_push_cracks()
 
 func _process(delta: float) -> void:
 	if not _mat:

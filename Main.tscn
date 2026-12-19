@@ -25,6 +25,8 @@
 [ext_resource type="PackedScene" uid="uid://6oqi4tt6shu2" path="res://hides_spot.tscn" id="23_bg4s2"]
 [ext_resource type="Script" uid="uid://dlgl1jcqyh0f2" path="res://camera_feed.gd" id="24_hhcpw"]
 [ext_resource type="Shader" uid="uid://hgw17nmktdxw" path="res://shaders/camera_monitor.gdshader" id="24_xrxkg"]
+[ext_resource type="Texture2D" uid="uid://dikeim5cky2rp" path="res://textures/bg_crack_test.png" id="25_5mvff"]
+[ext_resource type="Texture2D" uid="uid://cotyty6rkdl3n" path="res://textures/bg_shard_test.png" id="26_oye8v"]
 [ext_resource type="Shader" uid="uid://bfiyr2e33toyx" path="res://shaders/edge_view.gdshader" id="26_sqvbp"]
 [ext_resource type="Shader" uid="uid://cg2b8rwd68ab7" path="res://shaders/camera_copier.gdshader" id="27_sqvbp"]
 [ext_resource type="PackedScene" uid="uid://k3grw2fhtvrg" path="res://watcher_animation.tscn" id="28_hri7i"]
@@ -73,6 +75,17 @@ shader_parameter/focus_dither_strength = 0.25
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sctlm"]
 render_priority = 0
 shader = ExtResource("24_xrxkg")
+shader_parameter/bg_crack_tex = ExtResource("25_5mvff")
+shader_parameter/bg_shard_tex = ExtResource("26_oye8v")
+shader_parameter/bg_damage = 0.0
+shader_parameter/bg_impact = Vector2(0.5, 0.5)
+shader_parameter/bg_aspect = 1.7778
+shader_parameter/bg_crack_size = 1.0
+shader_parameter/bg_panel_shift = 0.03
+shader_parameter/bg_line_shift = 0.006
+shader_parameter/bg_panel_tint = 0.12
+shader_parameter/bg_line_light = 0.5
+shader_parameter/bg_line_color = Color(0.85, 0.92, 1, 1)
 shader_parameter/scan_progress = 0.0
 shader_parameter/scan_rows = 24
 shader_parameter/laser_width = 0.015

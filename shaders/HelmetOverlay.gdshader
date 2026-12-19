@@ -11,11 +11,6 @@ uniform float frame_bottom = -0.4;  // thickness of the bottom border
 uniform float corner_radius = 0.18;   // roundness of the visor opening
 uniform float edge_softness = 0.004;
 uniform float vignette = 0.35;        // darkening toward the edges
-uniform float edge_distortion : hint_range(0.0, 0.6) = 0.22; // how much the edges curve
-uniform float edge_power : hint_range(1.0, 4.0) = 2.0;  // 1 = current look, higher = bends only at the edges
-uniform float edge_squareness : hint_range(0.0, 1.0) = 0.6; // 0 = circular (sides bend most), 1 = all four edges bend equally
-uniform float edge_smear : hint_range(0.0, 1.0) = 0.0; // 0 = clean, no stretching. 1 = full edge smear
-uniform float edge_chroma : hint_range(0.0, 0.02) = 0.004;   // color fringing at the edges
 
 // ---- Wear: general ----
 group_uniforms wear;
@@ -183,19 +178,6 @@ float crack_height(vec2 p, float aspect) {
 }
 
 // bends a screen position outward from the center, more toward the edges
-vec2 curve_uv(vec2 uv, float aspect, float k) {
-	vec2 c = (uv - 0.5) * vec2(aspect, 1.0);
-	float r2_corner = 0.25 * (aspect * aspect + 1.0);
-	float round_t = dot(c, c) / r2_corner;                 // circle: 0 at center, 1 at corners
-
-	vec2 n = (uv - 0.5) * 2.0;                             // -1..1 on both axes
-	float box_t = sqrt(n.x*n.x*n.x*n.x + n.y*n.y*n.y*n.y) * 0.70711;  // box: 0 at center, 1 at corners
-
-	float t = mix(round_t, box_t, edge_squareness);
-	float fit = mix(1.0 + k, 1.0, edge_smear);   // 1 + k = normalized (no smear), 1 = samples past the edge (smear)
-	c *= (1.0 + k * pow(t, edge_power)) / fit;
-	return vec2(c.x / aspect, c.y) + 0.5;
-}
 
 void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;

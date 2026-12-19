@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded; 
+#include "res://shaders/broken_glass.gdshaderinc"
 
 uniform sampler2D feed : source_color, filter_linear, repeat_disable;
 
@@ -12,6 +13,7 @@ uniform float flash_decay = 2.0;
 uniform float flash_strength = 1.5;
 
 void fragment() {
+	GlassHit gh = bg_sample(UV);
 	float rows = float(scan_rows);
 	float head = scan_progress * rows;
 	float row = floor(UV.y * rows);
@@ -20,7 +22,8 @@ void fragment() {
 	float revealed = step(0.0, behind);
 	float flash = revealed * exp(-max(behind, 0.0) * flash_decay);
 
-	vec3 col = texture(feed, UV).rgb * revealed * (1.0 + flash_strength * flash);
+	vec3 col = texture(feed, UV + gh.shift).rgb * revealed * (1.0 + flash_strength * flash);
+	col = bg_shade(col, gh);
 
 	if (scan_progress > 0.0 && scan_progress < 1.0) {
 		float cur_row = floor(head);
