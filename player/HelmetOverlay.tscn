@@ -77,11 +77,16 @@ shader_parameter/edge_power = 2.5
 shader_parameter/edge_squareness = 0.70000003325
 shader_parameter/edge_smear = 0.6150000292125
 shader_parameter/edge_chroma = 0.0
+shader_parameter/ghost_amount = 0.0
+shader_parameter/ghost_offset = Vector2(0, 0)
 
 [node name="HelmetOverlay" type="CanvasLayer" unique_id=573835647]
 script = ExtResource("1_2grr5")
 jolt_offset = 0.06
 cheek_pad_enabled = false
+chroma_pulse_peak = 0.05
+chroma_pulse_time = 4.0
+ghost_time = 7.0
 
 [node name="Visor" type="ColorRect" parent="." unique_id=1895556368]
 material = SubResource("ShaderMaterial_ayyc1")

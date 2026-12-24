@@ -85,6 +85,21 @@ const BAR_PARAMS: Array[StringName] = [&"frame_color", &"frame_top", &"frame_sid
 		crack_opacity = v
 		_push(&"crack_opacity")
 
+@export_group("Impact effects")
+@export var chroma_pulse := true
+@export_range(0.0, 0.05, 0.001) var chroma_pulse_peak := 0.012       # strength
+@export_range(0.05, 12.0, 0.01, "suffix:s") var chroma_pulse_time := 0.35   # duration
+@export var ghost_pulse := true
+@export_range(0.0, 1.0, 0.01) var ghost_peak := 0.6                  # strength (how visible the echo is)
+@export_range(0.0, 0.05, 0.001) var ghost_distance := 0.015          # how far the echo sits from the image
+@export_range(0.05, 12.0, 0.01, "suffix:s") var ghost_time := 0.5     # duration
+
+var _edge_mat: ShaderMaterial
+var _chroma_base := 0.0
+var _chroma_t := 0.0
+var _ghost_t := 0.0
+var _ghost_dir := 1.0
+
 const MAX_CRACKS := 4   # must match crack_points[4] in the shader
 const MERGE_DIST := 0.18   # how close (screen UV) counts as the same crack
 
@@ -110,6 +125,7 @@ func _ready() -> void:
 	_push_cracks()
 	_push_crack_textures()
 	_setup_bars()
+	_setup_edge_fx()
 
 func _process(delta: float) -> void:
 	if not _mat:
@@ -152,7 +168,12 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		_update_frame_light(cam)
-
+	if _edge_mat:
+		_chroma_t = move_toward(_chroma_t, 0.0, delta / maxf(chroma_pulse_time, 0.01))
+		_ghost_t = move_toward(_ghost_t, 0.0, delta / maxf(ghost_time, 0.01))
+		_edge_mat.set_shader_parameter(&"edge_chroma", _chroma_base + chroma_pulse_peak * _chroma_t * _chroma_t)
+		_edge_mat.set_shader_parameter(&"ghost_amount", ghost_peak * _ghost_t * _ghost_t)
+		_edge_mat.set_shader_parameter(&"ghost_offset", Vector2(_ghost_dir * ghost_distance, ghost_distance * 0.3) * _ghost_t)
 
 # dir: x = push toward the player's right, y = push backward. Zero = random.
 func jolt(dir: Vector2 = Vector2.ZERO, strength: float = 1.0) -> void:
@@ -390,3 +411,21 @@ func _setup_bars() -> void:
 	rect.material = _bars_mat
 	add_child(rect)
 	move_child(rect, _frame.get_index() + 1)   # right above the frame
+
+func _setup_edge_fx() -> void:
+	var rect := get_node_or_null("ColorRect")   # the full-screen edge-distortion node
+	if rect and rect.material is ShaderMaterial:
+		_edge_mat = rect.material
+		var v = _edge_mat.get_shader_parameter(&"edge_chroma")
+		_chroma_base = 0.0 if v == null else float(v)
+
+
+# angle as in slam(): 0 = front, +90° = right, -90° = left. strength 0..1.
+func impact_fx(angle: float, strength: float = 1.0) -> void:
+	strength = clampf(strength, 0.0, 1.0)
+	if chroma_pulse:
+		_chroma_t = strength
+	if ghost_pulse:
+		_ghost_t = strength
+		var dx := sin(angle)
+		_ghost_dir = signf(dx) if absf(dx) > 0.2 else (1.0 if randf() > 0.5 else -1.0)

@@ -401,6 +401,7 @@ func _register_impact(impact_speed: float, normal: Vector3) -> void:
 	# head keeps going toward the wall inside the helmet, and the helmet edge swings into view
 	_head_vel += (head.transform.basis.inverse() * local) * head_travel * sqrt(head_stiffness) * t * 1.5
 	helmet.slam(angle, lerpf(0.4, 1.0, t))
+	helmet.impact_fx(angle, lerpf(0.4, 1.0, t))
 
 #player.stumble(push_dir, 1.0, true, collision.get_position()) <- To call player stumble
 
