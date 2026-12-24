@@ -51,9 +51,17 @@ var _control_loss := 0.0
 @export var impact_min_speed := 4.0      # slower wall hits do nothing
 @export var impact_max_speed := 10.0     # this fast = full severity
 @export var impact_crack_max := 0.6      # crack severity at full speed
+@export var impact_camera_degrees := Vector3(8.0, 4.0, 12.0)   # extra pitch, yaw, roll snap at full impact speed
+@export var head_travel := 0.07        # meters the head moves toward the wall at full impact
+@export var head_stiffness := 150.0
+@export var head_damping := 11.0
 
 var _flinging := false
 var _shove_decay_now := 14.0
+
+var _head_off := Vector3.ZERO
+var _head_vel := Vector3.ZERO
+var _head_applied := Vector3.ZERO
 
 var hidden := false
 
@@ -288,13 +296,24 @@ func _process(delta: float) -> void:
 			sin(t * 41.0 + 2.9)) * 0.5 * _shake * _shake * stumble_shake_degrees
 
 	# While a console/radio/monitor owns the camera, leave it alone
-	if not controls_locked:
+	_head_vel += (-head_stiffness * _head_off - head_damping * _head_vel) * delta
+	_head_off += _head_vel * delta
+	if controls_locked:
+		# a console/radio owns the camera: undo our offset and stop
+		if _head_applied != Vector3.ZERO:
+			camera.position -= _head_applied
+			_head_applied = Vector3.ZERO
+		_head_off = Vector3.ZERO
+		_head_vel = Vector3.ZERO
+	else:
 		camera.rotation_degrees = _kick + tremor
+		camera.position += _head_off - _head_applied
+		_head_applied = _head_off
 
 
 # push_dir: world-space direction you're shoved toward (Vector3.ZERO = random shove from behind)
 # strength: 1.0 = normal stumble
-func stumble(push_dir: Vector3 = Vector3.ZERO, strength: float = 1.0, cracks: bool = true, hit_point: Variant = null) -> void:
+func stumble(push_dir: Vector3 = Vector3.ZERO, strength: float = 1.0, cracks: bool = true, hit_point: Variant = null, visor_jolt: bool = true) -> void:
 	strength = clampf(strength, 0.0, 2.0)
 	push_dir.y = 0.0
 	if push_dir.length() < 0.01:
@@ -318,7 +337,8 @@ func stumble(push_dir: Vector3 = Vector3.ZERO, strength: float = 1.0, cracks: bo
 		_control_loss = stumble_control_loss * strength
 
 	# visor slides separately, then cracks
-	helmet.jolt(Vector2(local.x, local.z), strength)
+	if visor_jolt:
+		helmet.jolt(Vector2(local.x, local.z), strength)
 	if cracks:
 		if hit_point is Vector3:
 			helmet.add_crack_at_world(hit_point, 0.35 * strength)
@@ -360,6 +380,8 @@ func _register_impact(impact_speed: float, normal: Vector3) -> void:
 	var angle := atan2(local.x, -local.z)   # 0 = front, +90° = right, -90° = left
 
 	var visible_hit: bool = helmet.add_crack_from_angle(angle, lerpf(0.15, impact_crack_max, t))
+	if not visible_hit:
+		pass   # hit behind the player: no crack, hidden-leak / hiss hook goes here
 	# visible_hit == false means it hit behind the player: no crack, but this is
 	# where a hidden leak / hiss can go later.
 
@@ -367,7 +389,18 @@ func _register_impact(impact_speed: float, normal: Vector3) -> void:
 	var away := normal
 	away.y = 0.0
 	_shove = Vector3.ZERO
-	stumble(away, 0.6 + t, false)
+	stumble(away, 0.6 + t, false, null, false)
+	# the helmet stops at the wall but the head keeps going, so the frame slides away from it
+	helmet.jolt(Vector2(local.x, local.z), 0.6 + t)
+	# extra head snap on impact, scaled by how hard the hit was
+	var away_local := global_transform.basis.inverse() * away.normalized()
+	_kick_vel += Vector3(
+			away_local.z * impact_camera_degrees.x,
+			-away_local.x * impact_camera_degrees.y,
+			-away_local.x * impact_camera_degrees.z) * sqrt(stumble_stiffness) * t
+	# head keeps going toward the wall inside the helmet, and the helmet edge swings into view
+	_head_vel += (head.transform.basis.inverse() * local) * head_travel * sqrt(head_stiffness) * t * 1.5
+	helmet.slam(angle, lerpf(0.4, 1.0, t))
 
 #player.stumble(push_dir, 1.0, true, collision.get_position()) <- To call player stumble
 

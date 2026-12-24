@@ -63,6 +63,10 @@ const _SYNCED: Array[StringName] = [
 	&"dirt_amount", &"dirt_opacity", &"wear_seed",
 ]
 
+const BAR_PARAMS: Array[StringName] = [&"frame_color", &"frame_top", &"frame_side", &"frame_bottom",
+		&"corner_radius", &"edge_softness", &"frame_slam", &"cheek_center", &"cheek_radius",
+		&"cheek_boost", &"cheek_rest", &"shake_offset", &"shake_roll"]
+
 # ---- Stumble jolt + cracks ----
 @export_group("Stumble")
 @export var jolt_offset := 0.04          # peak visor slide at strength 1 (fraction of screen height)
@@ -70,6 +74,12 @@ const _SYNCED: Array[StringName] = [
 @export var jolt_stiffness := 85.0       # lower than the camera spring, so the visor lags and sloshes
 @export var jolt_damping := 6.0
 @export var crack_textures: Array[Texture2D] = []   # your broken-glass photos; reused if fewer than 4
+@export var frame_oversize := 1.05   # frame is drawn this much bigger than the screen so its edges stay hidden
+@export var frame_oversize_x := 1.10   # extra width so the frame can slide sideways without showing its end
+@export var slam_depth := 0.12        # how far the helmet edge shows at full slam (screen heights)
+@export var slam_stiffness := 90.0
+@export var slam_damping := 16.0      # higher = holds, then slides back; lower = bounces
+@export var cheek_pad_enabled := true
 @export_range(0.0, 1.0, 0.01) var crack_opacity := 0.85:
 	set(v):
 		crack_opacity = v
@@ -87,6 +97,11 @@ var _tweens := {}
 
 var _tex_offset := 0
 
+var _slam := Vector2.ZERO             # x = left edge, y = right edge, 0..1
+var _slam_vel := Vector2.ZERO
+
+var _bars_mat: ShaderMaterial
+
 func _ready() -> void:
 	_mat = $Visor.material as ShaderMaterial
 	for param in _SYNCED:
@@ -94,6 +109,7 @@ func _ready() -> void:
 	_push(&"crack_opacity")
 	_push_cracks()
 	_push_crack_textures()
+	_setup_bars()
 
 func _process(delta: float) -> void:
 	if not _mat:
@@ -101,13 +117,38 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_jolt_vel += (-jolt_stiffness * _jolt - jolt_damping * _jolt_vel) * delta
 	_jolt += _jolt_vel * delta
-	_mat.set_shader_parameter(&"shake_offset", Vector2(_jolt.x, _jolt.y))
-	_mat.set_shader_parameter(&"shake_roll", _jolt.z)
-	var h := get_viewport().get_visible_rect().size.y
+	_slam_vel += (-slam_stiffness * _slam - slam_damping * _slam_vel) * delta
+	_slam += _slam_vel * delta
+	var fs = _mat.get_shader_parameter(&"frame_side")
+	var hidden := 0.4 if fs == null else maxf(-float(fs), 0.0)   # how far the edge sits off-screen at rest
+	_mat.set_shader_parameter(&"frame_slam",
+			Vector2(maxf(_slam.x, 0.0), maxf(_slam.y, 0.0)) * (hidden + slam_depth))
+	var vp := get_viewport().get_visible_rect().size
+	var h := vp.y
+	var sx := frame_oversize_x
+	var sy := frame_oversize
+	var margin := Vector2(vp.x * (sx - 1.0), vp.y * (sy - 1.0)) * 0.5
+	var max_roll := asin(clampf(margin.y / (vp.x * 0.5 * sx), 0.0, 1.0))
+	var roll := clampf(_jolt.z, -max_roll, max_roll)
+	var lift := Vector2(vp.y * 0.5 * sy, vp.x * 0.5 * sx) * absf(sin(roll))
+	var slide := Vector2(_jolt.x, _jolt.y) * h
+	slide.x = clampf(slide.x, -(margin.x - lift.x), margin.x - lift.x)
+	slide.y = clampf(slide.y, -(margin.y - lift.y), margin.y)
+	# the glass layer uses the same motion as the frame, so the two stay connected
+	_mat.set_shader_parameter(&"shake_offset", slide / h)
+	_mat.set_shader_parameter(&"shake_roll", roll)
 	_frame.pivot_offset = _frame.size * 0.5
-	_frame.scale = Vector2.ONE * 1.05
-	_frame.position = Vector2(_jolt.x, _jolt.y) * h
-	_frame.rotation = _jolt.z
+	_frame.scale = Vector2(sx, sy)
+	_frame.position = slide
+	_frame.rotation = roll
+	if not cheek_pad_enabled:
+		_mat.set_shader_parameter(&"cheek_boost", 0.0)
+		_mat.set_shader_parameter(&"cheek_rest", -1.0)
+	if _bars_mat:
+		for n in BAR_PARAMS:
+			var v = _mat.get_shader_parameter(n)
+			if v != null:
+				_bars_mat.set_shader_parameter(n, v)
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		_update_frame_light(cam)
@@ -327,3 +368,25 @@ func add_crack_from_push(push: Vector2, severity: float = 0.35) -> void:
 	add_crack(severity, Vector2(
 			0.5 + push.x * 0.3 + randf_range(-0.06, 0.06),
 			0.6 + randf_range(-0.06, 0.06)))
+
+# angle: 0 = hit dead ahead, +90° = right, -90° = left. strength 0..1.
+func slam(angle: float, strength: float = 1.0) -> void:
+	if absf(angle) > deg_to_rad(135.0):
+		return   # hit behind the player: nothing to see
+	var dx := sin(angle)
+	var front := maxf(cos(angle), 0.0)
+	_slam = Vector2(
+			clampf(maxf(-dx, 0.0) + front * 0.5, 0.0, 1.0),
+			clampf(maxf(dx, 0.0) + front * 0.5, 0.0, 1.0)) * clampf(strength, 0.0, 1.0)
+	_slam_vel = Vector2.ZERO
+
+func _setup_bars() -> void:
+	var rect := ColorRect.new()
+	rect.name = "Bars"
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bars_mat = ShaderMaterial.new()
+	_bars_mat.shader = preload("res://shaders/helmet_bars.gdshader")
+	rect.material = _bars_mat
+	add_child(rect)
+	move_child(rect, _frame.get_index() + 1)   # right above the frame

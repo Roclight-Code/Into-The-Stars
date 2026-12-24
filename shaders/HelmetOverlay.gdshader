@@ -11,6 +11,11 @@ uniform float frame_bottom = -0.4;  // thickness of the bottom border
 uniform float corner_radius = 0.18;   // roundness of the visor opening
 uniform float edge_softness = 0.004;
 uniform float vignette = 0.35;        // darkening toward the edges
+uniform vec2 frame_slam = vec2(0.0);   // how far the left / right edge is pushed inward (screen heights)
+uniform float cheek_center = 0.22;   // pad centre, in screen heights below the middle of the screen
+uniform float cheek_radius = 0.30;   // half the pad's height
+uniform float cheek_boost = 0.35;    // how much further the pad pushes in than the straight bar
+uniform float cheek_rest = -1.0;     // -1 = hidden until a slam; try 0.03 to 0.08 for a permanent peek
 
 // ---- Wear: general ----
 group_uniforms wear;
@@ -204,8 +209,15 @@ void fragment() {
 // visor opening: each side has its own thickness (y grows downward)
 	float top_edge = -0.5 + frame_top;
 	float bottom_edge = 0.5 - frame_bottom;
-	vec2 half_size = vec2(0.5 * aspect - frame_side, (bottom_edge - top_edge) * 0.5);
-	vec2 center = vec2(0.0, (bottom_edge + top_edge) * 0.5);
+	float cy = clamp((p.y - cheek_center) / cheek_radius, -1.0, 1.0);
+		float bump = 0.5 + 0.5 * cos(cy * 3.14159265);   // rounded hill that flattens into the straight bar                           // round profile: 1 at the pad's center, 0 at its ends
+	float slam_l = frame_slam.x * (1.0 + cheek_boost * bump);
+	float slam_r = frame_slam.y * (1.0 + cheek_boost * bump);
+	float rest = bump * (cheek_rest - frame_side);              // lifts the pad edge toward cheek_rest when no slam
+	float left_edge = -0.5 * aspect + frame_side + max(slam_l, rest);
+	float right_edge = 0.5 * aspect - frame_side - max(slam_r, rest);
+	vec2 half_size = vec2((right_edge - left_edge) * 0.5, (bottom_edge - top_edge) * 0.5);
+	vec2 center = vec2((right_edge + left_edge) * 0.5, (bottom_edge + top_edge) * 0.5);
 	vec2 q0 = abs(p - center) - (half_size - vec2(corner_radius));
 	float d = length(max(q0, 0.0)) + min(max(q0.x, q0.y), 0.0) - corner_radius;
 

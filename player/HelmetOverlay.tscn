@@ -17,6 +17,11 @@ shader_parameter/frame_bottom = -0.4
 shader_parameter/corner_radius = 0.18
 shader_parameter/edge_softness = 0.004
 shader_parameter/vignette = 0.35
+shader_parameter/frame_slam = Vector2(0, 0)
+shader_parameter/cheek_center = 0.5
+shader_parameter/cheek_radius = 0.6
+shader_parameter/cheek_boost = 0.2
+shader_parameter/cheek_rest = -1.0
 shader_parameter/shake_offset = Vector2(0, 0)
 shader_parameter/shake_roll = 0.0
 shader_parameter/wear_seed = 1.0
@@ -75,6 +80,8 @@ shader_parameter/edge_chroma = 0.0
 
 [node name="HelmetOverlay" type="CanvasLayer" unique_id=573835647]
 script = ExtResource("1_2grr5")
+jolt_offset = 0.06
+cheek_pad_enabled = false
 
 [node name="Visor" type="ColorRect" parent="." unique_id=1895556368]
 material = SubResource("ShaderMaterial_ayyc1")
