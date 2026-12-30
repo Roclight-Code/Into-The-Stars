@@ -42,7 +42,7 @@ uniform float shake_roll = 0.0;          // radians
 // ---- Cracks ----
 // ---- Cracks ----
 group_uniforms cracks;
-uniform vec3 crack_points[4];            // x,y = impact position (screen UV), z = severity 0..1
+uniform vec3 crack_points[8];            // x,y = impact position (screen UV), z = severity 0..1
 uniform sampler2D crack_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform sampler2D crack_tex_1 : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform sampler2D crack_tex_2 : hint_default_black, filter_linear_mipmap, repeat_disable;
@@ -56,6 +56,25 @@ uniform float crack_edge_light = 3.0;    // bright edge on one side of each crac
 uniform float crack_reach_min = 0.10;    // radius of a fresh crack (height units)
 uniform float crack_reach_grow = 0.50;   // extra radius at full severity
 uniform vec4 crack_color : source_color = vec4(0.92, 0.97, 1.0, 1.0);
+uniform int crack_types[8];              // which texture each slot uses: 0 web, 1 puncture, 2 stress, 3 satellite
+group_uniforms;
+
+// ---- Brink of shattering ----
+group_uniforms brink;
+uniform sampler2D crazing_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform float crazing_size = 1.2;        // screen heights covered by one tile
+uniform float crazing_opacity : hint_range(0.0, 1.0) = 0.45;
+uniform float crazing_amount = 0.0;      // set from script
+uniform float crack_open = 0.0;          // set from script, 0..1
+uniform float flex = 0.0;                // set from script
+uniform vec2 flex_center = vec2(0.5);    // set from script (screen UV)
+group_uniforms;
+
+// ---- Shatter (set from script) ----
+group_uniforms shatter_fx;
+uniform float shatter = -1.0;            // -1 = intact, 0..1 = breaking apart
+uniform vec2 shatter_center = vec2(0.5);
+uniform float fog = 0.0;
 group_uniforms;
 
 // ---- Oil / smears ----
@@ -166,7 +185,12 @@ float sample_crack(int i, vec2 uv) {
 // Reveals the crack photo around each impact. Returns 0..1 crack height.
 float crack_height(vec2 p, float aspect) {
 	float h = 0.0;
-	for (int i = 0; i < 4; i++) {
+	if (crazing_amount > 0.001) {
+		float cz = textureLod(crazing_tex, p / crazing_size + 0.5, crack_lod).r;
+		cz = max(cz - (1.0 - crazing_amount) * 0.6, 0.0) * crazing_amount;   // brightest lines first
+		h = clamp(cz * crazing_opacity * 2.0, 0.0, 1.0);
+	}
+	for (int i = 0; i < 8; i++) {
 		vec3 c = crack_points[i];
 		float sv = c.z;
 		if (sv <= 0.001) continue;
@@ -174,27 +198,104 @@ float crack_height(vec2 p, float aspect) {
 		vec2 v = p - (c.xy - 0.5) * vec2(aspect, 1.0);
 		float sd = float(i) + wear_seed * 3.0;
 
-		// growing reveal with a ragged edge
+		bool stress = crack_types[i] == 2;
+
+		// growing reveal with a ragged edge (the scuffs get a tall oval)
 		float reach = crack_reach_min + crack_reach_grow * sv;
-		float edge_r = length(v) + (vnoise(v * 14.0 + sd) - 0.5) * 0.08;
+		vec2 shape = stress ? vec2(1.0, 0.3) : vec2(1.0);
+		float edge_r = length(v * shape) + (vnoise(v * 14.0 + sd) - 0.5) * 0.08;
 		float reveal = 1.0 - smoothstep(reach * 0.75, reach, edge_r);
 		if (reveal <= 0.0) continue;
 
-		// random rotation and mirror per impact slot
-		float ang = hash21(vec2(sd, 3.7)) * 6.28318;
+		// random rotation (only a slight tilt for the scuffs) and mirror
+		float rnd = hash21(vec2(sd, 3.7));
+		float ang = stress ? (rnd - 0.5) * 0.3 : rnd * 6.28318;
 		vec2 rv = vec2(cos(ang) * v.x + sin(ang) * v.y,
-					  -sin(ang) * v.x + cos(ang) * v.y);
+				-sin(ang) * v.x + cos(ang) * v.y);
 		if (hash21(vec2(sd, 8.1)) > 0.5) rv.x = -rv.x;
 
-		vec2 uv = rv / crack_size + 0.5;
+		vec2 uv = rv / (stress ? vec2(0.8, 1.4) : vec2(crack_size)) + 0.5;
 		if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
 
-	h = max(h, sample_crack(i, uv) * reveal);
+		h = max(h, sample_crack(crack_types[i], uv) * reveal);
 	}
 	return h;
 }
 
-// bends a screen position outward from the center, more toward the edges
+uniform vec3 leak_points[3];             // set from script: xy = screen UV, z = strength
+uniform float leak_opacity = 0.7;
+uniform float leak_length = 0.22;
+
+float leak_mist(vec2 p, float aspect) {
+	float m = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float s = leak_points[i].z;
+		if (s <= 0.001) continue;
+		vec2 c = (leak_points[i].xy - 0.5) * vec2(aspect, 1.0);
+		vec2 v = p - c;
+		vec2 dir = normalize(c + vec2(0.001, -0.15));      // sprays away from the middle
+		float along = dot(v, dir);
+		float side = dot(v, vec2(-dir.y, dir.x));
+		float len = leak_length * (0.5 + s);
+		float frost = (1.0 - smoothstep(0.005, 0.035, length(v))) * 0.6;
+		float jet = 0.0;
+		if (along > 0.0 && along < len) {
+			float width = 0.006 + along * 0.35;
+			float n = vnoise(vec2(side / width * 2.0 + float(i) * 7.0, along * 28.0 - TIME * 15.0));
+			jet = exp(-pow(side / width, 2.0)) * (1.0 - along / len) * smoothstep(0.2, 0.8, n);
+		}
+		m = max(m, (jet + frost) * s);
+	}
+	return clamp(m, 0.0, 1.0);
+}
+
+// Shard cells in (angle, log distance) space: small at the impact, large further out.
+const float SHARD_SPOKES = 13.0;
+
+// xy = cell id, z = distance to the nearest shard edge (cell units)
+vec3 shard_cell(vec2 v) {
+	float r = length(v);
+	vec2 g = vec2((atan(v.y, v.x) / 6.28318 + 0.5) * SHARD_SPOKES, log(r + 0.04) * 3.2);
+	vec2 base = floor(g);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	vec2 id = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 c = base + vec2(float(x), float(y));
+			vec2 wrapped = vec2(mod(c.x, SHARD_SPOKES), c.y);
+			float dist = length(g - (c + 0.15 + 0.7 * hash22(wrapped + 7.7)));
+			if (dist < d1) {
+				d2 = d1;
+				d1 = dist;
+				id = wrapped;
+			} else if (dist < d2) {
+				d2 = dist;
+			}
+		}
+	}
+	return vec3(id, d2 - d1);
+}
+
+// The broken glass flying apart. Everything between the shards is fully clear.
+vec4 shards(vec2 p, vec2 screen_uv, float aspect) {
+	float t = shatter;
+	vec2 c = (shatter_center - 0.5) * vec2(aspect, 1.0);
+	vec2 q = (p - c) / (1.0 + 2.5 * t * t);              // shards rush outward and grow (toward you)
+	vec3 first = shard_cell(q);
+	vec2 rnd = hash22(first.xy + 2.3);
+	vec2 moved = q - (rnd - 0.5) * 0.25 * t - vec2(0.0, 0.2 * t * t);   // own drift + falling
+	vec3 cell = shard_cell(moved);
+	if (distance(cell.xy, first.xy) > 0.5) return vec4(0.0);
+	float gap = t * 0.35;
+	if (cell.z < gap) return vec4(0.0);
+
+	vec2 bend = (rnd - 0.5) * 0.05 * (0.4 + t);
+	vec3 seen = textureLod(screen_tex, screen_uv + bend, t * 2.0).rgb;
+	float edge = 1.0 - smoothstep(gap, gap + 0.07, cell.z);
+	vec3 rgb = mix(seen, crack_color.rgb, clamp(edge * 0.8 + rnd.x * 0.15, 0.0, 1.0));
+	return vec4(rgb, 1.0 - smoothstep(0.65, 1.0, t));
+}
 
 void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
@@ -223,77 +324,103 @@ void fragment() {
 
 	float frame = smoothstep(-edge_softness, edge_softness, d);
 
-	vec4 glass = glass_tint;
-	glass.a += smoothstep(-0.25, 0.0, d) * vignette;
-	glass.rgb = mix(glass.rgb, vec3(0.0), smoothstep(-0.25, 0.0, d));
+	if (shatter >= 0.0) {
+		vec4 broken = shards(p, SCREEN_UV, aspect);
+		broken = over(vec4(vec3(0.92), fog), broken);
+		COLOR = mix(broken, frame_color, frame);
+	} else {
 
-		// curved glass: sample the world through a bent view, with slight color fringing
-	vec4 col = glass;
-	vec2 q = p + vec2(wear_seed * 13.7, wear_seed * 7.3);
+		vec4 glass = glass_tint;
+		glass.a += smoothstep(-0.25, 0.0, d) * vignette;
+		glass.rgb = mix(glass.rgb, vec3(0.0), smoothstep(-0.25, 0.0, d));
 
-	// ---------- OIL (blurs + warps what's behind it, plus a faint tint) ----------
-	if (oil_amount > 0.001) {
-		vec2 wp = q * oil_scale;
-		wp.x *= mix(1.0, 0.35, oil_streak);
-		vec2 warp = vec2(fbm(wp + 3.1), fbm(wp + 8.7)) - 0.5;
-		float n = fbm(wp + warp * 2.5);
-		float thresh = mix(0.72, 0.40, oil_amount);
-		float mask = smoothstep(thresh, thresh + 0.18, n);
+			// curved glass: sample the world through a bent view, with slight color fringing
+		vec4 col = glass;
 
-		vec3 seen = textureLod(screen_tex, SCREEN_UV + warp * mask * oil_distortion, mask * oil_blur).rgb;
-		col = over(vec4(seen, mask), col);
+		// ---------- FLEX (glass bowing around the worst crack) ----------
+		if (abs(flex) > 0.00001) {
+			vec2 fd = p - (flex_center - 0.5) * vec2(aspect, 1.0);
+			float fm = exp(-dot(fd, fd) / 0.08);
+			vec3 bowed = textureLod(screen_tex, SCREEN_UV - fd / vec2(aspect, 1.0) * flex * fm, 0.0).rgb;
+			col = over(glass, vec4(bowed, 1.0));
+		}
+		vec2 q = p + vec2(wear_seed * 13.7, wear_seed * 7.3);
 
-		vec3 irid = 0.5 + 0.5 * cos(6.28318 * (n * 1.5 + vec3(0.0, 0.33, 0.67)));
-		vec3 tint = mix(oil_color.rgb, irid, oil_iridescence);
-		col = over(vec4(tint, mask * oil_opacity), col);
+		// ---------- OIL (blurs + warps what's behind it, plus a faint tint) ----------
+		if (oil_amount > 0.001) {
+			vec2 wp = q * oil_scale;
+			wp.x *= mix(1.0, 0.35, oil_streak);
+			vec2 warp = vec2(fbm(wp + 3.1), fbm(wp + 8.7)) - 0.5;
+			float n = fbm(wp + warp * 2.5);
+			float thresh = mix(0.72, 0.40, oil_amount);
+			float mask = smoothstep(thresh, thresh + 0.18, n);
+
+			vec3 seen = textureLod(screen_tex, SCREEN_UV + warp * mask * oil_distortion, mask * oil_blur).rgb;
+			col = over(vec4(seen, mask), col);
+
+			vec3 irid = 0.5 + 0.5 * cos(6.28318 * (n * 1.5 + vec3(0.0, 0.33, 0.67)));
+			vec3 tint = mix(oil_color.rgb, irid, oil_iridescence);
+			col = over(vec4(tint, mask * oil_opacity), col);
+		}
+
+		// ---------- DIRT (edge grime, blotches, dust specks) ----------
+		if (dirt_amount > 0.001) {
+			float edge = smoothstep(-0.3, 0.0, d);
+			float blotch = fbm(q * 4.0 + 11.0);
+			float grime = smoothstep(0.55 - dirt_amount * 0.25, 0.95, blotch + edge * 0.3) * dirt_amount;
+			float dust = dust_layer(q, dirt_amount);
+			float da = clamp(grime * 0.6 + dust, 0.0, 1.0) * dirt_opacity;
+			col = over(vec4(dirt_color.rgb, da), col);
+		}
+
+		// ---------- SCRATCHES (flare up near the glint position) ----------
+		if (scratch_amount > 0.001) {
+			float w = SCREEN_PIXEL_SIZE.y * scratch_thickness * 0.75;
+			float s = 0.0;
+			s = max(s, scratch_layer(q, 30.0 * scratch_scale, scratch_amount * 0.30, w, 0.0));  // fine
+			s = max(s, scratch_layer(q, 12.0 * scratch_scale, scratch_amount * 0.25, w, 50.0)); // medium
+			s = max(s, scratch_layer(q, 4.0 * scratch_scale, scratch_amount * 0.30, w * 1.3, 100.0)); // long
+
+			vec2 gd = (UV - glint_pos) * vec2(aspect, 1.0);
+			float glint = glint_strength * exp(-pow(length(gd) / max(glint_radius, 0.001), 2.0));
+			float vis = clamp(scratch_base_visibility + glint, 0.0, 1.0);
+			col = over(vec4(scratch_color.rgb, s * scratch_opacity * vis), col);
+
+		}
+
+		// ---------- CRACKS ----------
+		// fine crazing over the whole visor as the helmet weakens
+		if (crazing_amount > 0.001) {
+			float cz = textureLod(crazing_tex, p / crazing_size + 0.5, crack_lod).r;
+			cz = max(cz - (1.0 - crazing_amount) * 0.6, 0.0) * crazing_amount;   // brightest lines first
+			col = over(vec4(crack_color.rgb, clamp(cz * crazing_opacity * 2.0, 0.0, 1.0)), col);
+		}
+
+		float ch = crack_height(p, aspect);
+		if (ch > 0.001) {
+			float e = SCREEN_PIXEL_SIZE.y * 1.5;
+			vec2 g = vec2(crack_height(p + vec2(e, 0.0), aspect) - ch,
+						  crack_height(p + vec2(0.0, e), aspect) - ch);
+
+			// the glass bends the view behind each crack
+			float m = clamp(ch * 2.0, 0.0, 1.0);
+			vec2 off = g * crack_refraction * 10.0 * (1.0 + crack_open * 2.0);
+			vec2 fringe = g * crack_open * 0.08;              // color split as the cracks separate
+			vec3 seen = vec3(
+					textureLod(screen_tex, SCREEN_UV + off + fringe, 0.0).r,
+					textureLod(screen_tex, SCREEN_UV + off, 0.0).g,
+					textureLod(screen_tex, SCREEN_UV + off - fringe, 0.0).b);
+			col = over(vec4(seen, m), col);
+
+			// light catching one side of each crack
+			vec2 gd2 = (UV - glint_pos) * vec2(aspect, 1.0);
+			float glint2 = glint_strength * exp(-pow(length(gd2) / max(glint_radius, 0.001), 2.0));
+			float vis2 = clamp(crack_base_visibility + glint2, 0.0, 1.0);
+			float edge_lit = max(dot(g, normalize(vec2(-0.6, -0.8))), 0.0) * crack_edge_light;
+			float lit = clamp(ch * 0.6 + edge_lit, 0.0, 1.0);
+			col = over(vec4(crack_color.rgb, lit * crack_opacity * vis2), col);
+		}
+		col = over(vec4(0.85, 0.9, 0.95, leak_mist(p, aspect) * leak_opacity), col);
+		COLOR = mix(col, frame_color, frame);
 	}
-
-	// ---------- DIRT (edge grime, blotches, dust specks) ----------
-	if (dirt_amount > 0.001) {
-		float edge = smoothstep(-0.3, 0.0, d);
-		float blotch = fbm(q * 4.0 + 11.0);
-		float grime = smoothstep(0.55 - dirt_amount * 0.25, 0.95, blotch + edge * 0.3) * dirt_amount;
-		float dust = dust_layer(q, dirt_amount);
-		float da = clamp(grime * 0.6 + dust, 0.0, 1.0) * dirt_opacity;
-		col = over(vec4(dirt_color.rgb, da), col);
-	}
-
-	// ---------- SCRATCHES (flare up near the glint position) ----------
-	if (scratch_amount > 0.001) {
-		float w = SCREEN_PIXEL_SIZE.y * scratch_thickness * 0.75;
-		float s = 0.0;
-		s = max(s, scratch_layer(q, 30.0 * scratch_scale, scratch_amount * 0.30, w, 0.0));  // fine
-		s = max(s, scratch_layer(q, 12.0 * scratch_scale, scratch_amount * 0.25, w, 50.0)); // medium
-		s = max(s, scratch_layer(q, 4.0 * scratch_scale, scratch_amount * 0.30, w * 1.3, 100.0)); // long
-
-		vec2 gd = (UV - glint_pos) * vec2(aspect, 1.0);
-		float glint = glint_strength * exp(-pow(length(gd) / max(glint_radius, 0.001), 2.0));
-		float vis = clamp(scratch_base_visibility + glint, 0.0, 1.0);
-		col = over(vec4(scratch_color.rgb, s * scratch_opacity * vis), col);
-
-	}
-
-	// ---------- CRACKS ----------
-	// ---------- CRACKS ----------
-	float ch = crack_height(p, aspect);
-	if (ch > 0.001) {
-		float e = SCREEN_PIXEL_SIZE.y * 1.5;
-		vec2 g = vec2(crack_height(p + vec2(e, 0.0), aspect) - ch,
-					  crack_height(p + vec2(0.0, e), aspect) - ch);
-
-		// the glass bends the view behind each crack
-		float m = clamp(ch * 2.0, 0.0, 1.0);
-		vec3 seen = textureLod(screen_tex, SCREEN_UV + g * crack_refraction * 10.0, 0.0).rgb;
-		col = over(vec4(seen, m), col);
-
-		// light catching one side of each crack
-		vec2 gd2 = (UV - glint_pos) * vec2(aspect, 1.0);
-		float glint2 = glint_strength * exp(-pow(length(gd2) / max(glint_radius, 0.001), 2.0));
-		float vis2 = clamp(crack_base_visibility + glint2, 0.0, 1.0);
-		float edge_lit = max(dot(g, normalize(vec2(-0.6, -0.8))), 0.0) * crack_edge_light;
-		float lit = clamp(ch * 0.6 + edge_lit, 0.0, 1.0);
-		col = over(vec4(crack_color.rgb, lit * crack_opacity * vis2), col);
-	}
-
-	COLOR = mix(col, frame_color, frame);
 }

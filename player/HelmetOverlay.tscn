@@ -3,9 +3,14 @@
 [ext_resource type="Script" uid="uid://ubhqixn7of6k" path="res://player/helmet_overlay.gd" id="1_2grr5"]
 [ext_resource type="Shader" uid="uid://ejpwloppp0lf" path="res://shaders/HelmetOverlay.gdshader" id="1_k56ud"]
 [ext_resource type="Shader" uid="uid://cyosepr5soih0" path="res://player/frame_shader.gdshader" id="2_dpcww"]
+[ext_resource type="Texture2D" uid="uid://bjado2wrwi6bh" path="res://textures/blunt_web.png" id="2_hlp6a"]
+[ext_resource type="Texture2D" uid="uid://db1ccmmchncgk" path="res://textures/puncture_star.png" id="3_ggsyn"]
 [ext_resource type="Texture2D" uid="uid://dxlg3lcvxynvb" path="res://textures/visor_cracks_01.png" id="3_iul13"]
+[ext_resource type="Texture2D" uid="uid://ddbyltdrcanxy" path="res://textures/small_scuff_centered.png" id="4_ggsyn"]
 [ext_resource type="Texture2D" uid="uid://bfep3cswjxkjo" path="res://textures/frame_test_band.png" id="4_werwq"]
+[ext_resource type="Texture2D" uid="uid://cgvchl8nxo75q" path="res://textures/satellite.png" id="5_6vsfv"]
 [ext_resource type="Shader" uid="uid://brnkhx17slu0s" path="res://player/frame_colorrect.gdshader" id="6_ah0g3"]
+[ext_resource type="Texture2D" uid="uid://cuq3nxang1qtq" path="res://textures/outward_shatter.png" id="6_ggsyn"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ayyc1"]
 shader = ExtResource("1_k56ud")
@@ -24,6 +29,9 @@ shader_parameter/cheek_boost = 0.2
 shader_parameter/cheek_rest = -1.0
 shader_parameter/shake_offset = Vector2(0, 0)
 shader_parameter/shake_roll = 0.0
+shader_parameter/leak_points = PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/leak_opacity = 0.7
+shader_parameter/leak_length = 0.22
 shader_parameter/wear_seed = 1.0
 shader_parameter/scratch_amount = 0.0
 shader_parameter/scratch_opacity = 0.6
@@ -45,6 +53,16 @@ shader_parameter/crack_edge_light = 3.0
 shader_parameter/crack_reach_min = 0.06
 shader_parameter/crack_reach_grow = 0.28
 shader_parameter/crack_color = Color(0.92, 0.97, 1, 1)
+shader_parameter/crack_types = PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/crazing_size = 1.9
+shader_parameter/crazing_opacity = 0.0
+shader_parameter/crazing_amount = 0.0
+shader_parameter/crack_open = 0.0
+shader_parameter/flex = 0.0
+shader_parameter/flex_center = Vector2(0.5, 0.5)
+shader_parameter/shatter = -1.0
+shader_parameter/shatter_center = Vector2(0.5, 0.5)
+shader_parameter/fog = 0.0
 shader_parameter/oil_amount = 0.0
 shader_parameter/oil_opacity = 0.15
 shader_parameter/oil_scale = 2.5
@@ -83,7 +101,9 @@ shader_parameter/ghost_offset = Vector2(0, 0)
 [node name="HelmetOverlay" type="CanvasLayer" unique_id=573835647]
 script = ExtResource("1_2grr5")
 jolt_offset = 0.06
+crack_textures = Array[Texture2D]([ExtResource("2_hlp6a"), ExtResource("3_ggsyn"), ExtResource("4_ggsyn"), ExtResource("5_6vsfv")])
 cheek_pad_enabled = false
+crazing_texture = ExtResource("6_ggsyn")
 chroma_pulse_peak = 0.05
 chroma_pulse_time = 4.0
 ghost_time = 7.0
