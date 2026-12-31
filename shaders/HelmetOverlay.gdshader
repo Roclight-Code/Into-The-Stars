@@ -40,7 +40,6 @@ uniform vec2 shake_offset = vec2(0.0);   // visor slide, in screen-height units
 uniform float shake_roll = 0.0;          // radians
 
 // ---- Cracks ----
-// ---- Cracks ----
 group_uniforms cracks;
 uniform vec3 crack_points[8];            // x,y = impact position (screen UV), z = severity 0..1
 uniform sampler2D crack_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
@@ -298,6 +297,10 @@ vec4 shards(vec2 p, vec2 screen_uv, float aspect) {
 }
 
 // ---- Breath fog (breath_fog is set from script) ----
+uniform vec3 fog_light_vec = vec3(-0.4, 0.5, 0.75);       // set from script
+uniform vec4 fog_light_color : source_color = vec4(0.0, 0.0, 0.0, 1.0); // set from script
+uniform float fog_ambient : hint_range(0.0, 1.0) = 0.65;  // brightness with no light on it
+uniform float fog_lit : hint_range(0.0, 2.0) = 0.8;       // how strongly lights show in the fog
 group_uniforms breath;
 uniform float breath_fog = 0.0;
 uniform vec2 breath_pos = vec2(0.5, 0.86);    // screen UV of the patch centre
@@ -450,10 +453,29 @@ void fragment() {
 			float lit = clamp(ch * 0.6 + edge_lit, 0.0, 1.0);
 			col = over(vec4(crack_color.rgb, lit * crack_opacity * vis2), col);
 		}
-		// ---------- BREATH FOG: white haze ----------
+		// ---------- BREATH FOG: lit haze ----------
 		if (bm > 0.001) {
-			float grain = 0.8 + 0.4 * vnoise(p * 220.0);         // tiny droplets
-			col = over(vec4(breath_color.rgb, clamp(bm * breath_opacity * grain, 0.0, 1.0)), col);
+			vec3 L = normalize(fog_light_vec);
+			float energy = clamp(max(fog_light_color.r, max(fog_light_color.g, fog_light_color.b)), 0.0, 1.5);
+			vec2 ld = p - vec2(L.x, -L.y) * 0.5;                  // brighter on the light's side
+			float toward = exp(-dot(ld, ld) / 0.3);
+			float front = smoothstep(-0.2, 0.9, L.z);             // light ahead shines through the fog
+
+			vec3 haze = breath_color.rgb * fog_ambient
+					+ fog_light_color.rgb * fog_lit * (0.35 + 0.65 * toward);
+
+			// grey it down over bright views so it still shows
+			float bg = dot(textureLod(screen_tex, SCREEN_UV, 5.0).rgb, vec3(0.299, 0.587, 0.114));
+			haze = mix(haze, haze * 0.65, smoothstep(0.5, 0.9, bg));
+
+			float grain = 0.8 + 0.4 * vnoise(p * 220.0);
+			float a = bm * breath_opacity * grain * (1.0 + energy * (0.25 + 0.6 * toward * front));
+
+			// droplets catching the light
+			float spark = smoothstep(0.82, 0.95, vnoise(p * 260.0)) * toward * energy;
+			haze += fog_light_color.rgb * spark * 0.6;
+
+			col = over(vec4(haze, clamp(a, 0.0, 0.85)), col);
 		}
 		col = over(vec4(0.85, 0.9, 0.95, leak_mist(p, aspect) * leak_opacity), col);
 		COLOR = mix(col, frame_color, frame);

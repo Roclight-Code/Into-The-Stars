@@ -444,11 +444,13 @@ func _update_frame_light(cam: Camera3D) -> void:
 		col_sum += l.light_color * strength
 	if dir_sum.length() > 0.001:
 		mat.set_shader_parameter("light_vec", dir_sum.normalized())
+		_mat.set_shader_parameter(&"fog_light_vec", dir_sum.normalized())
 	var m := maxf(col_sum.r, maxf(col_sum.g, col_sum.b))
 	if m > 1.5:
 		col_sum = col_sum * (1.5 / m)
 	col_sum.a = 1.0
 	mat.set_shader_parameter("light_color", col_sum)
+	_mat.set_shader_parameter(&"fog_light_color", col_sum)
 
 func _push_crack_textures() -> void:
 	if not _mat:

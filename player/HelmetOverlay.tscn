@@ -32,6 +32,10 @@ shader_parameter/shake_roll = 0.0
 shader_parameter/leak_points = PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/leak_opacity = 0.7
 shader_parameter/leak_length = 0.22
+shader_parameter/fog_light_vec = Vector3(-0.4, 0.5, 0.75)
+shader_parameter/fog_light_color = Color(0, 0, 0, 1)
+shader_parameter/fog_ambient = 0.65
+shader_parameter/fog_lit = 0.8
 shader_parameter/wear_seed = 1.0
 shader_parameter/scratch_amount = 0.0
 shader_parameter/scratch_opacity = 0.6
@@ -78,7 +82,7 @@ shader_parameter/breath_fog = 0.0
 shader_parameter/breath_pos = Vector2(0.5, 0.86)
 shader_parameter/breath_size = Vector2(0.45, 0.32)
 shader_parameter/breath_blur = 3.0
-shader_parameter/breath_opacity = 0.4
+shader_parameter/breath_opacity = 0.70000003325
 shader_parameter/breath_color = Color(0.78, 0.84, 0.9, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_werwq"]
