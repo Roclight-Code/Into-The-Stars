@@ -118,8 +118,12 @@ flex_strength = 0.0
 chroma_pulse_peak = 0.05
 chroma_pulse_time = 4.0
 ghost_time = 7.0
-vapor_wander = 2.0
-vapor_sputter = 1.0
+core_speed = Vector2(0.6, 1)
+cloud_speed = Vector2(0.3, 0.55)
+vapor_wander = 0.3
+vapor_sputter = 0.3
+vapor_swirl = 0.1
+length_variation = 0.2
 
 [node name="Visor" type="ColorRect" parent="." unique_id=1895556368]
 material = SubResource("ShaderMaterial_ayyc1")

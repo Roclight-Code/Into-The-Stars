@@ -702,6 +702,7 @@ const PUFF_PIXELS := 12          # fewer = chunkier, more PSX
 @export_range(0.0, 1.0, 0.05) var vapor_swirl := 0.35   # how wide the base circles
 @export var swirl_speed := 2.0                          # turns per second
 @export_range(0.0, 1.0, 0.05) var length_variation := 0.6
+@export_range(0.1, 1.5, 0.05) var vapor_life := 0.45   # lower = shorter stream
 
 # Particles are attached to the helmet, so walking never affects them. When you
 # turn, they are rotated the opposite way, which makes the stream trail behind.
@@ -764,6 +765,11 @@ var _wander := FastNoiseLite.new()
 var _jets: Array = []            # per leak: [core, cloud, flecks]
 var _jet_uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _jet_age: Array[float] = [0.0, 0.0, 0.0]
+@export var spurt_time := Vector2(0.3, 1.4)    # seconds spraying (min, max)
+@export var pause_time := Vector2(0.08, 0.35)  # seconds paused (min, max)
+var _jet_angle: Array[float] = [0.0, 0.0, 0.0]
+var _jet_timer: Array[float] = [0.0, 0.0, 0.0]
+var _jet_paused: Array[bool] = [false, false, false]
 
 func _update_jets(leaks: Array[Vector3]) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -794,6 +800,9 @@ func _update_jets(leaks: Array[Vector3]) -> void:
 			slots[free] = leak.z
 			_jet_uv[free] = Vector2(leak.x, leak.y)
 			_jet_age[free] = 0.0
+			_jet_angle[free] = randf() * TAU   # random direction for this leak
+			_jet_timer[free] = BURST_TIME      # no pause during the first blast
+			_jet_paused[free] = false
 
 	var screen := cam.get_viewport().get_visible_rect().size
 	var now := Time.get_ticks_msec() / 1000.0
@@ -818,6 +827,11 @@ func _update_jets(leaks: Array[Vector3]) -> void:
 				(jet.process_material as ShaderMaterial).set_shader_parameter(&"turn", turn)
 			continue
 		_jet_age[i] += get_process_delta_time()
+		_jet_timer[i] -= get_process_delta_time()
+		if _jet_timer[i] <= 0.0:
+			_jet_paused[i] = not _jet_paused[i]
+			var span := pause_time if _jet_paused[i] else spurt_time
+			_jet_timer[i] = randf_range(span.x, span.y)
 		var burst := clampf(1.0 - _jet_age[i] / BURST_TIME, 0.0, 1.0)
 
 		# smooth random values, different for every leak (roughly -1 to 1)
@@ -827,8 +841,7 @@ func _update_jets(leaks: Array[Vector3]) -> void:
 		var flow := lerpf(lerpf(0.55, 1.0, strength) * (1.0 - vapor_sputter * 0.5 * maxf(-spit, 0.0)), 1.0, burst)
 		var push := 1.0 + vapor_sputter * 0.6 * spit
 
-		var out := (_jet_uv[i] - Vector2(0.5, 0.5)) * Vector2(screen.x / screen.y, 1.0)
-		var side := (out + Vector2(0.001, -0.15)).normalized().rotated(swerve * vapor_wander)
+		var side := Vector2.from_angle(_jet_angle[i] + swerve * vapor_wander)
 		var aim := Vector3(side.x, -side.y, -0.35 - depth * 0.3 * vapor_wander).normalized()
 		var spot := cam.to_local(cam.project_position(_jet_uv[i] * screen, JET_DEPTH))
 		# corkscrew: circle the spray around its main direction
@@ -841,7 +854,7 @@ func _update_jets(leaks: Array[Vector3]) -> void:
 		push *= clampf(1.0 + length_variation * reach, 0.35, 1.9)
 		for jet: GPUParticles3D in _jets[i]:
 			jet.position = spot
-			jet.amount_ratio = flow
+			jet.amount_ratio = 0.0 if _jet_paused[i] else flow
 			jet.speed_scale = 1.0 + burst * 0.8
 			jet.emitting = true
 			var mat := jet.process_material as ShaderMaterial
@@ -917,7 +930,7 @@ func _make_jet(amount: int, life: float, size: float, texture: Texture2D, alpha:
 
 	var jet := GPUParticles3D.new()
 	jet.amount = amount * 2   # extra so the trail has no holes
-	jet.lifetime = life
+	jet.lifetime = life * vapor_life
 	jet.local_coords = true
 	jet.fixed_fps = 0         # step every frame, so turning lines up
 	jet.interpolate = false
