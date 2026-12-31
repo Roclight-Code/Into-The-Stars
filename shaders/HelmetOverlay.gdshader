@@ -244,7 +244,7 @@ float leak_mist(vec2 p, float aspect) {
 			float n = vnoise(vec2(side / width * 2.0 + float(i) * 7.0, along * 28.0 - TIME * 15.0));
 			jet = exp(-pow(side / width, 2.0)) * (1.0 - along / len) * smoothstep(0.2, 0.8, n);
 		}
-		m = max(m, (jet + frost) * s);
+		m = max(m, frost * s);
 	}
 	return clamp(m, 0.0, 1.0);
 }
@@ -297,6 +297,16 @@ vec4 shards(vec2 p, vec2 screen_uv, float aspect) {
 	return vec4(rgb, 1.0 - smoothstep(0.65, 1.0, t));
 }
 
+// ---- Breath fog (breath_fog is set from script) ----
+group_uniforms breath;
+uniform float breath_fog = 0.0;
+uniform vec2 breath_pos = vec2(0.5, 0.86);    // screen UV of the patch centre
+uniform vec2 breath_size = vec2(0.45, 0.32);  // half width / height, in screen heights
+uniform float breath_blur = 3.0;
+uniform float breath_opacity : hint_range(0.0, 1.0) = 0.4;
+uniform vec4 breath_color : source_color = vec4(0.78, 0.84, 0.9, 1.0);
+group_uniforms;
+
 void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
 	float aspect = res.x / res.y;
@@ -345,6 +355,26 @@ void fragment() {
 			col = over(glass, vec4(bowed, 1.0));
 		}
 		vec2 q = p + vec2(wear_seed * 13.7, wear_seed * 7.3);
+		// ---------- BREATH FOG: shape and blur ----------
+		float bm = 0.0;
+		if (breath_fog > 0.001) {
+			vec2 bc = (breath_pos - 0.5) * vec2(aspect, 1.0);
+			float bn = fbm(p * 7.0 + 31.0);                      // ragged edge
+			float br = length((p - bc) / breath_size) + (bn - 0.5) * 0.6;
+			float grow = mix(0.55, 1.0, breath_fog);             // patch spreads as it builds
+			bm = (1.0 - smoothstep(grow * 0.3, grow, br)) * breath_fog;
+
+			// escaping air keeps the glass clear around leaks
+			for (int i = 0; i < 3; i++) {
+				if (leak_points[i].z <= 0.001) continue;
+				float ld = distance(p, (leak_points[i].xy - 0.5) * vec2(aspect, 1.0));
+				float clear = smoothstep(0.03, 0.18, ld + (bn - 0.5) * 0.08);
+				bm *= mix(1.0, clear, clamp(leak_points[i].z * 2.0, 0.0, 1.0));
+			}
+
+			vec3 soft = textureLod(screen_tex, SCREEN_UV, bm * breath_blur).rgb;
+			col = over(vec4(soft, bm), col);
+		}
 
 		// ---------- OIL (blurs + warps what's behind it, plus a faint tint) ----------
 		if (oil_amount > 0.001) {
@@ -419,6 +449,11 @@ void fragment() {
 			float edge_lit = max(dot(g, normalize(vec2(-0.6, -0.8))), 0.0) * crack_edge_light;
 			float lit = clamp(ch * 0.6 + edge_lit, 0.0, 1.0);
 			col = over(vec4(crack_color.rgb, lit * crack_opacity * vis2), col);
+		}
+		// ---------- BREATH FOG: white haze ----------
+		if (bm > 0.001) {
+			float grain = 0.8 + 0.4 * vnoise(p * 220.0);         // tiny droplets
+			col = over(vec4(breath_color.rgb, clamp(bm * breath_opacity * grain, 0.0, 1.0)), col);
 		}
 		col = over(vec4(0.85, 0.9, 0.95, leak_mist(p, aspect) * leak_opacity), col);
 		COLOR = mix(col, frame_color, frame);

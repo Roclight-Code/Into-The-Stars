@@ -118,6 +118,37 @@ const BAR_PARAMS: Array[StringName] = [&"frame_color", &"frame_top", &"frame_sid
 @export var leak_sound: AudioStream                   # a looping hiss
 @export var leak_volume_db := -6.0
 
+@export_group("Breath")
+@export var breath_enabled := true
+@export var breath_rate := Vector2(14.0, 40.0)   # breaths per minute: calm, panicked
+@export var breath_peak := Vector2(0.3, 0.9)     # fog per exhale: calm, panicked
+@export var breath_clear := 1.2                  # higher = fog fades faster
+@export var calm_down_time := 12.0               # seconds from full panic to calm
+
+var breath_hold := false      # set true while the player holds their breath
+var _stress := 0.0
+var _mist := 0.0
+var _breath_phase := 0.0
+
+func add_stress(amount: float) -> void:
+	_stress = clampf(_stress + amount, 0.0, 1.0)
+
+func _update_breath(delta: float) -> void:
+	if _shattering or not breath_enabled:
+		_mist = 0.0
+	else:
+		_stress = move_toward(_stress, 0.0, delta / maxf(calm_down_time, 0.1))
+		var effort := clampf(maxf(_stress, damage * 0.7), 0.0, 1.0)
+		if breath_hold:
+			_breath_phase = 0.0
+		else:
+			_breath_phase = fmod(_breath_phase + delta * lerpf(breath_rate.x, breath_rate.y, effort) / 60.0, 1.0)
+		if not breath_hold and _breath_phase < 0.4:   # exhale
+			_mist = lerpf(_mist, lerpf(breath_peak.x, breath_peak.y, effort), 1.0 - exp(-4.0 * delta))
+		else:                                          # inhale / holding
+			_mist *= exp(-breath_clear * delta)
+	_mat.set_shader_parameter(&"breath_fog", _mist)
+
 var _edge_mat: ShaderMaterial
 var _chroma_base := 0.0
 var _chroma_t := 0.0
@@ -173,6 +204,7 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_update_brink(delta)
 	_update_leaks()
+	_update_breath(delta)
 	_jolt_vel += (-jolt_stiffness * _jolt - jolt_damping * _jolt_vel) * delta
 	_jolt += _jolt_vel * delta
 	_slam_vel += (-slam_stiffness * _slam - slam_damping * _slam_vel) * delta
@@ -219,6 +251,7 @@ func _process(delta: float) -> void:
 
 # dir: x = push toward the player's right, y = push backward. Zero = random.
 func jolt(dir: Vector2 = Vector2.ZERO, strength: float = 1.0) -> void:
+	add_stress(0.35 * strength)
 	if dir.length() < 0.01:
 		dir = Vector2.from_angle(randf() * TAU)
 	dir = dir.normalized()
@@ -254,7 +287,7 @@ func add_crack(severity: float = 0.35, at_uv: Vector2 = Vector2(-1, -1), kind: i
 	var target := -1
 	for i in _cracks.size():
 		var d := Vector2((_cracks[i].x - uv.x) * 1.78, _cracks[i].y - uv.y).length()
-		if d < MERGE_DIST:
+		if d < MERGE_DIST and (_types[i] == Crack.STRESS) == (kind == Crack.STRESS):
 			target = i
 			break
 
@@ -616,6 +649,8 @@ func _play(stream: AudioStream) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if debug_shatter_key and event.pressed and not event.echo and event.keycode == KEY_F9:
 		shatter(Vector2(randf_range(0.3, 0.7), randf_range(0.35, 0.65)))
+	if debug_shatter_key and event.pressed and not event.echo and event.keycode == KEY_F11:
+		add_stress(1.0)
 
 # ---- Air leaks ----
 var _hiss: AudioStreamPlayer
@@ -623,13 +658,17 @@ var _hiss: AudioStreamPlayer
 func _update_leaks() -> void:
 	var leaks: Array[Vector3] = []
 	if not _shattering:
-		for c in _cracks:
+		for i in _cracks.size():
+			if _types[i] == Crack.STRESS:
+				continue                  # scuffs are surface scratches: no leak
+			var c: Vector3 = _cracks[i]
 			var s := clampf(inverse_lerp(leak_start, 1.0, c.z), 0.0, 1.0)
 			if s > 0.0:
 				leaks.append(Vector3(c.x, c.y, s * lerpf(0.5, 1.0, damage)))
 	leaks.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z > b.z)
 	leaks.resize(3)   # empty entries are zero
 	_mat.set_shader_parameter(&"leak_points", PackedVector3Array(leaks))
+	_update_jets(leaks)
 
 	if leak_sound == null:
 		return
@@ -643,3 +682,244 @@ func _update_leaks() -> void:
 	_hiss.volume_db = leak_volume_db + linear_to_db(leaks[0].z)
 	if not _hiss.playing:
 		_hiss.play()
+
+# ---- 3D vapor jets ----
+const JET_DEPTH := 0.35          # metres in front of the camera
+const BURST_TIME := 0.7          # how long a new leak blasts before it settles
+const PUFF_PIXELS := 12          # fewer = chunkier, more PSX
+
+@export_group("Vapor look")
+@export_range(0.0, 1.0, 0.01) var core_opacity := 0.8
+@export_range(0.0, 1.0, 0.01) var cloud_opacity := 0.35
+@export var core_size := 0.018
+@export var cloud_size := 0.03
+@export var core_speed := Vector2(0.35, 0.6)    # x = slowest, y = fastest
+@export var cloud_speed := Vector2(0.2, 0.4)
+@export_range(0.0, 2.0, 0.05) var vapor_wander := 0.6   # how much the streams swerve, 0 = straight
+@export_range(0.0, 1.0, 0.05) var vapor_sputter := 0.5  # how uneven the flow is, 0 = steady
+@export_range(0.0, 1.0, 0.05) var vapor_swirl := 0.35   # how wide the base circles
+@export var swirl_speed := 2.0                          # turns per second
+@export_range(0.0, 1.0, 0.05) var length_variation := 0.6
+
+# Particles are attached to the helmet, so walking never affects them. When you
+# turn, they are rotated the opposite way, which makes the stream trail behind.
+const VAPOR_SHADER := """
+shader_type particles;
+
+uniform vec3 aim;
+uniform mat3 turn = mat3(1.0);   // how the view rotated this frame
+uniform vec3 origin;             // the crack, relative to the camera
+uniform float push = 1.0;
+uniform vec3 wind;
+uniform float spread;
+uniform vec2 speed;
+uniform vec2 grow;
+uniform vec2 size_range = vec2(1.0);
+uniform float opacity;
+uniform float twinkle = 0.0;
+
+float rand(inout uint s) {
+	s = s * 1664525u + 1013904223u;
+	return float(s >> 8u) / 16777216.0;
+}
+
+void start() {
+	uint s = NUMBER * 2654435761u + RANDOM_SEED;
+	rand(s);
+	CUSTOM = vec4(rand(s) * 6.283, 0.0, mix(size_range.x, size_range.y, rand(s)), rand(s));
+	vec3 jitter = vec3(rand(s), rand(s), rand(s)) * 2.0 - 1.0;
+	VELOCITY = normalize(aim + jitter * spread) * mix(speed.x, speed.y, rand(s)) * push;
+	TRANSFORM = mat4(1.0);
+	// spread new puffs over this frame's turn so there are no holes
+	TRANSFORM[3].xyz = (turn * origin - origin) * rand(s);
+	TRANSFORM[0][0] = 0.0001;
+	TRANSFORM[1][1] = 0.0001;
+	COLOR = vec4(1.0, 1.0, 1.0, 0.0);
+}
+
+void process() {
+	CUSTOM.y += DELTA / LIFETIME;
+	float t = CUSTOM.y;
+	TRANSFORM[3].xyz = turn * (origin + TRANSFORM[3].xyz) - origin;
+	VELOCITY = turn * VELOCITY * exp(-1.2 * DELTA) + wind * DELTA;
+	float size = mix(grow.x, grow.y, t) * CUSTOM.z;
+	TRANSFORM[0].xyz = vec3(size, 0.0, 0.0);
+	TRANSFORM[1].xyz = vec3(0.0, size, 0.0);
+	TRANSFORM[2].xyz = vec3(0.0, 0.0, size);
+	float alpha = smoothstep(0.0, 0.1, t) * clamp(1.0 - t, 0.0, 1.0) * opacity;
+	alpha *= mix(1.0, step(0.4, fract(t * 3.0 + CUSTOM.w)), twinkle);
+	COLOR = vec4(1.0, 1.0, 1.0, alpha);
+	ACTIVE = t < 1.0;
+}
+"""
+
+var _vapor_shader: Shader
+@export var move_drag := 0.6      # how much walking bends the streams
+var _pos_was := Vector3.ZERO
+var _wind := Vector3.ZERO
+var _basis_was := Basis.IDENTITY
+var _wander := FastNoiseLite.new()
+var _jets: Array = []            # per leak: [core, cloud, flecks]
+var _jet_uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var _jet_age: Array[float] = [0.0, 0.0, 0.0]
+
+func _update_jets(leaks: Array[Vector3]) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	if _jets.is_empty() or not is_instance_valid(_jets[0][0]):
+		_jets.clear()
+		for i in 3:
+			var group := [_make_core(), _make_cloud(), _make_flecks()]
+			for jet in group:
+				cam.add_child(jet)
+			_jets.append(group)
+
+	# each leak keeps its own emitters, so they don't jump between cracks
+	var slots: Array[float] = [0.0, 0.0, 0.0]
+	var fresh: Array[Vector3] = []
+	for leak in leaks:
+		if leak.z <= 0.0:
+			continue
+		var at := _jet_uv.find(Vector2(leak.x, leak.y))
+		if at >= 0:
+			slots[at] = leak.z
+		else:
+			fresh.append(leak)
+	for leak in fresh:
+		var free := slots.find(0.0)
+		if free >= 0:
+			slots[free] = leak.z
+			_jet_uv[free] = Vector2(leak.x, leak.y)
+			_jet_age[free] = 0.0
+
+	var screen := cam.get_viewport().get_visible_rect().size
+	var now := Time.get_ticks_msec() / 1000.0
+	var view := cam.global_basis.orthonormalized()
+	var turn := view.inverse() * _basis_was
+	_basis_was = view
+	var step := maxf(get_process_delta_time(), 0.001)
+	var moved := (cam.global_position - _pos_was) / step
+	_pos_was = cam.global_position
+	if moved.length() > 20.0:
+		moved = Vector3.ZERO                  # first frame or a teleport
+	var blow := (view.inverse() * -moved * move_drag).limit_length(2.0)
+	blow.z = minf(blow.z, 0.0)                # never back into the helmet
+	_wind = _wind.lerp(blow, 1.0 - exp(-8.0 * step))
+	_wander.frequency = 1.0
+	for i in 3:
+		var strength := slots[i]
+		if strength <= 0.0:
+			_jet_uv[i] = Vector2.ZERO
+			for jet: GPUParticles3D in _jets[i]:
+				jet.emitting = false
+				(jet.process_material as ShaderMaterial).set_shader_parameter(&"turn", turn)
+			continue
+		_jet_age[i] += get_process_delta_time()
+		var burst := clampf(1.0 - _jet_age[i] / BURST_TIME, 0.0, 1.0)
+
+		# smooth random values, different for every leak (roughly -1 to 1)
+		var swerve := clampf(_wander.get_noise_2d(now * 1.6, i * 31.0) * 2.0, -1.0, 1.0)
+		var depth := clampf(_wander.get_noise_2d(now * 2.3, i * 57.0 + 9.0) * 2.0, -1.0, 1.0)
+		var spit := clampf(_wander.get_noise_2d(now * 6.0, i * 83.0 + 4.0) * 2.5, -1.0, 1.0)
+		var flow := lerpf(lerpf(0.55, 1.0, strength) * (1.0 - vapor_sputter * 0.5 * maxf(-spit, 0.0)), 1.0, burst)
+		var push := 1.0 + vapor_sputter * 0.6 * spit
+
+		var out := (_jet_uv[i] - Vector2(0.5, 0.5)) * Vector2(screen.x / screen.y, 1.0)
+		var side := (out + Vector2(0.001, -0.15)).normalized().rotated(swerve * vapor_wander)
+		var aim := Vector3(side.x, -side.y, -0.35 - depth * 0.3 * vapor_wander).normalized()
+		var spot := cam.to_local(cam.project_position(_jet_uv[i] * screen, JET_DEPTH))
+		# corkscrew: circle the spray around its main direction
+		var across := aim.cross(Vector3.FORWARD).normalized()
+		var angle := now * TAU * swirl_speed + i * 2.1 + swerve * 2.0
+		aim = (aim + across.rotated(aim, angle) * vapor_swirl).normalized()
+
+		# each stream slowly stretches and shrinks
+		var reach := _wander.get_noise_2d(now * 0.9, i * 113.0 + 2.0) * 2.5
+		push *= clampf(1.0 + length_variation * reach, 0.35, 1.9)
+		for jet: GPUParticles3D in _jets[i]:
+			jet.position = spot
+			jet.amount_ratio = flow
+			jet.speed_scale = 1.0 + burst * 0.8
+			jet.emitting = true
+			var mat := jet.process_material as ShaderMaterial
+			mat.set_shader_parameter(&"aim", aim)
+			mat.set_shader_parameter(&"push", push)
+			mat.set_shader_parameter(&"turn", turn)
+			mat.set_shader_parameter(&"origin", spot)
+			mat.set_shader_parameter(&"wind", _wind)
+
+# dense bright stream right at the crack
+func _make_core() -> GPUParticles3D:
+	return _make_jet(90, 0.28, 0.018, _puff_texture(0.8), 0.8,
+			Vector2(0.35, 0.6), 7.0, Vector2(0.4, 2.2))
+
+# slower, softer tuft that billows at the end
+func _make_cloud() -> GPUParticles3D:
+	return _make_jet(35, 0.75, 0.03, _puff_texture(0.5), 0.35,
+			Vector2(0.2, 0.4), 18.0, Vector2(0.3, 3.0))
+
+# tiny ice flecks that twinkle
+func _make_flecks() -> GPUParticles3D:
+	var jet := _make_jet(16, 0.8, 0.004, _puff_texture(1.0), 1.0,
+			Vector2(0.25, 0.8), 30.0, Vector2(1.0, 0.6))
+	var mat := jet.process_material as ShaderMaterial
+	mat.set_shader_parameter(&"twinkle", 1.0)
+	mat.set_shader_parameter(&"size_range", Vector2(0.4, 1.6))
+	return jet
+
+# hardness: 0.5 = wispy puff, 1 = solid dot
+func _puff_texture(hardness: float) -> ImageTexture:
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.09
+	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var soft := clampf((1.0 - Vector2(x - 32, y - 32).length() / 32.0) * (1.0 + hardness * 2.0), 0.0, 1.0)
+			var wisp := 1.0 if hardness >= 1.0 else clampf(0.7 + noise.get_noise_2d(x, y), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, soft * soft * wisp))
+
+	img.resize(PUFF_PIXELS, PUFF_PIXELS, Image.INTERPOLATE_BILINEAR)
+	for y in PUFF_PIXELS:
+		for x in PUFF_PIXELS:
+			var c := img.get_pixel(x, y)
+			c.a = snappedf(c.a, 0.2)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+func _make_jet(amount: int, life: float, size: float, texture: Texture2D, alpha: float,
+		speed: Vector2, spread: float, grow_from_to: Vector2) -> GPUParticles3D:
+	var draw := StandardMaterial3D.new()
+	draw.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	draw.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	draw.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	draw.billboard_keep_scale = true
+	draw.vertex_color_use_as_albedo = true
+	draw.albedo_texture = texture
+	draw.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	draw.no_depth_test = true
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	quad.material = draw
+
+	if _vapor_shader == null:
+		_vapor_shader = Shader.new()
+		_vapor_shader.code = VAPOR_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = _vapor_shader
+	mat.set_shader_parameter(&"opacity", alpha * 0.65)   # there are twice as many puffs
+	mat.set_shader_parameter(&"speed", speed)
+	mat.set_shader_parameter(&"spread", tan(deg_to_rad(spread)))
+	mat.set_shader_parameter(&"grow", grow_from_to)
+
+	var jet := GPUParticles3D.new()
+	jet.amount = amount * 2   # extra so the trail has no holes
+	jet.lifetime = life
+	jet.local_coords = true
+	jet.fixed_fps = 0         # step every frame, so turning lines up
+	jet.interpolate = false
+	jet.emitting = false
+	jet.process_material = mat
+	jet.draw_pass_1 = quad
+	return jet
