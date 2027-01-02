@@ -31,6 +31,7 @@
 [ext_resource type="Shader" uid="uid://cg2b8rwd68ab7" path="res://shaders/camera_copier.gdshader" id="27_sqvbp"]
 [ext_resource type="PackedScene" uid="uid://k3grw2fhtvrg" path="res://watcher_animation.tscn" id="28_hri7i"]
 [ext_resource type="Script" uid="uid://barnlhg5sqsq4" path="res://interior_shell.gd" id="31_oye8v"]
+[ext_resource type="Script" uid="uid://dilahuu56k5ft" path="res://rover/wall_prototype.gd" id="32_40n85"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_c4s4q"]
 size = Vector3(1, 0.5, 1)
@@ -130,17 +131,26 @@ size = Vector3(15, 15, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_oye8v"]
 size = Vector3(15, 15, 1)
 
-[sub_resource type="BoxMesh" id="BoxMesh_fq55n"]
-size = Vector3(8.6, 4, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_chb0y"]
-size = Vector3(8.6, 4, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_7ti21"]
-size = Vector3(0.2, 4, 9.3)
-
 [sub_resource type="BoxMesh" id="BoxMesh_40n85"]
+size = Vector3(8.6, 4, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gb15f"]
+size = Vector3(8.6, 4, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sph85"]
 size = Vector3(0.2, 4, 9.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_o7g6l"]
+size = Vector3(0.2, 4, 9.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_vi5kq"]
+size = Vector3(0.5, 1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_5mkgo"]
+size = Vector3(0.5, 1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_3ccbu"]
+size = Vector3(0.5, 1, 1)
 
 [node name="Main (Node3D)" type="Node3D" unique_id=1445796514 node_paths=PackedStringArray("sonar")]
 script = ExtResource("1_c2ibq")
@@ -429,27 +439,48 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12, 0)
 script = ExtResource("31_oye8v")
 rover = NodePath("../Rover")
 
-[node name="FrontWall" type="MeshInstance3D" parent="InteriorShell" unique_id=100924277]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -5, 0)
-mesh = SubResource("BoxMesh_fq55n")
-
-[node name="BackWall" type="MeshInstance3D" parent="InteriorShell" unique_id=1340585581]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 4.1)
-mesh = SubResource("BoxMesh_chb0y")
-
-[node name="LeftWall" type="MeshInstance3D" parent="InteriorShell" unique_id=1553171329]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.1, 1.5, -0.45)
-visible = false
-mesh = SubResource("BoxMesh_7ti21")
-
-[node name="RightWall" type="MeshInstance3D" parent="InteriorShell" unique_id=670613695]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.1, 1.5, -0.45)
+[node name="FrontWall" type="MeshInstance3D" parent="InteriorShell" unique_id=304752110]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.5)
 visible = false
 mesh = SubResource("BoxMesh_40n85")
 
-[node name="SteppedWall" type="Node3D" parent="." unique_id=1074108488]
+[node name="BackWall" type="MeshInstance3D" parent="InteriorShell" unique_id=1222481874]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 4.1)
+visible = false
+mesh = SubResource("BoxMesh_gb15f")
 
-[node name="AlternatingWall" type="Node3D" parent="." unique_id=1851450109]
+[node name="LeftWall" type="MeshInstance3D" parent="InteriorShell" unique_id=1202879404]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.1, 1.5, -0.45)
+visible = false
+mesh = SubResource("BoxMesh_sph85")
+
+[node name="RightWall" type="MeshInstance3D" parent="InteriorShell" unique_id=54098864]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.1, 1.5, -0.45)
+visible = false
+mesh = SubResource("BoxMesh_o7g6l")
+
+[node name="AlternatingWall" type="Node3D" parent="." unique_id=1851450109 node_paths=PackedStringArray("shell")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 4.1, 12, 0)
+script = ExtResource("32_40n85")
+shell = NodePath("../InteriorShell")
+
+[node name="Fixed" type="Node3D" parent="AlternatingWall" unique_id=2103261633]
+
+[node name="FixedPanel" type="MeshInstance3D" parent="AlternatingWall/Fixed" unique_id=557794438]
+transform = Transform3D(1, 0, 0, 0, 6.388944, 0, 0, 0, 8.046279, -0.17081857, 0, 0)
+mesh = SubResource("BoxMesh_vi5kq")
+
+[node name="SlideA" type="Node3D" parent="AlternatingWall" unique_id=1973397598]
+
+[node name="MovedPanel" type="MeshInstance3D" parent="AlternatingWall/SlideA" unique_id=1987408383]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 8.0380535, 0, 1.2343006, 0)
+mesh = SubResource("BoxMesh_5mkgo")
+
+[node name="SlideB" type="Node3D" parent="AlternatingWall" unique_id=496608376]
+
+[node name="AlternatePanel" type="MeshInstance3D" parent="AlternatingWall/SlideB" unique_id=1595780671]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 8.062006, 0, 0.023056984, 0)
+mesh = SubResource("BoxMesh_3ccbu")
 
 [editable path="Player"]
 [editable path="Generator"]
