@@ -656,7 +656,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # ---- Air leaks ----
 var _hiss: AudioStreamPlayer
-
+var sealed_cracks := {}   # add this
 func _update_leaks() -> void:
 	var leaks: Array[Vector3] = []
 	if not _shattering:
@@ -664,6 +664,8 @@ func _update_leaks() -> void:
 			if _types[i] == Crack.STRESS:
 				continue                  # scuffs are surface scratches: no leak
 			var c: Vector3 = _cracks[i]
+			if c.z <= sealed_cracks.get(Vector2(c.x, c.y), -1.0):
+				continue
 			var s := clampf(inverse_lerp(leak_start, 1.0, c.z), 0.0, 1.0)
 			if s > 0.0:
 				leaks.append(Vector3(c.x, c.y, s * lerpf(0.5, 1.0, damage)))

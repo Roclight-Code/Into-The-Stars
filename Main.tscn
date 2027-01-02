@@ -32,6 +32,7 @@
 [ext_resource type="PackedScene" uid="uid://k3grw2fhtvrg" path="res://watcher_animation.tscn" id="28_hri7i"]
 [ext_resource type="Script" uid="uid://barnlhg5sqsq4" path="res://interior_shell.gd" id="31_oye8v"]
 [ext_resource type="Script" uid="uid://dilahuu56k5ft" path="res://rover/wall_prototype.gd" id="32_40n85"]
+[ext_resource type="PackedScene" uid="uid://bmoo6a2onft3" path="res://grate_hide.tscn" id="33_gb15f"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_c4s4q"]
 size = Vector3(1, 0.5, 1)
@@ -481,6 +482,9 @@ mesh = SubResource("BoxMesh_5mkgo")
 [node name="AlternatePanel" type="MeshInstance3D" parent="AlternatingWall/SlideB" unique_id=1595780671]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 8.062006, 0, 0.023056984, 0)
 mesh = SubResource("BoxMesh_3ccbu")
+
+[node name="StaticBody3D7" parent="." unique_id=2006802234 instance=ExtResource("33_gb15f")]
+transform = Transform3D(0.99996006, 0.000776646, -0.008901134, -0.0009020543, 0.9999002, -0.014094422, 0.008889301, 0.014101887, 0.99986106, -1.9174418, 12.338251, 1.3438739)
 
 [editable path="Player"]
 [editable path="Generator"]

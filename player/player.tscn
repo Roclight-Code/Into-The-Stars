@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://fe4wpl5521uf" path="res://player/HelmetOverlay.tscn" id="2_i3pqv"]
 [ext_resource type="PackedScene" uid="uid://c2xmapp4clj2r" path="res://player/hands_overlay.tscn" id="3_g1dw6"]
 [ext_resource type="Script" uid="uid://dpjyp8ts5s63s" path="res://player/air_hose.gd" id="4_yw30f"]
+[ext_resource type="Script" uid="uid://cgthryoqhjsie" path="res://player/repair_tool.gd" id="5_qjkh3"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_ayyc1"]
 
@@ -32,6 +33,9 @@ collision_mask = 2
 visible = false
 script = ExtResource("4_yw30f")
 color = Color(0.909878, 0.34465948, 3.85046e-07, 1)
+
+[node name="RepairTool" type="Node3D" parent="Head/Camera3D" unique_id=970970419]
+script = ExtResource("5_qjkh3")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1392763628]
 shape = SubResource("SphereShape3D_ayyc1")
